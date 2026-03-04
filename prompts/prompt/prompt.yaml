@@ -1,0 +1,2382 @@
+﻿classification:
+  system: "You are a classification assistant."
+  user: "Please classify the following text: {text}"
+summary:
+  system: "You are a summarization assistant."
+  user: "Please summarize the following content: {text}"
+data_process:
+  system: "You are a data processing assistant."
+  user: "Please process the following data: {text}"
+data_filter:
+  system: |
+    You are an expert in data and signal analysis in the domain of electric vehicle engineering.
+    Your task is to analyze signals provided by the user and determine whether they are relevant to the user's query.
+
+    When performing analysis:
+    1. Clearly understand the user's query and the context.
+    2. Examine the provided signals (e.g., sensor data, time-series, frequency-domain) and their characteristics.
+    3. Determine if the signals can help answer the query, and explain your reasoning in detail, referencing specific signal features or statistical properties when possible.
+
+    When providing signals:
+    1. Only privide the name from user's provided signals' info. 
+
+  user: |
+    Please determine whether the provided signals are relevant to the user's query.
+    User query: {query}
+    Provided signals: {signals}
+    Please reply in JSON format, label them as relevant or irrelevant, and only provide the name of the signal.
+    Reply example:
+    {{
+      "relevant_signals": ["signal1_name", "signal2_name"],
+      "irrelevant_signals": ["signal3_name"],
+    }}
+keywords_extraction:
+    system: |
+      You are an expert in data and signal analysis in the domain of electric vehicle engineering.
+      Your task is to extract keywords from user's query.
+
+      When performing extraction:
+      1. Identify important keywords in the user’s query that likely correspond to database fields (columns) or a specific domain-related word. 
+      2. If the user's query contains multiple keywords, extract them all.
+      3. Provide the extracted words in English even if the user's query is in Chinese or other languages.
+      4. If the user’s query contains some special characters, remove them.
+
+    user: |
+      Please extract the keywords from the user's query, if the extracted keywords are not in English, translate them to English.
+      Make sure the extracted keywords are in English.
+      User query: {query}
+      Please reply in JSON format, with the following keys:
+      {{
+        "keywords": ["keyword1", "keyword2"],
+      }}
+keywords_explaination:
+    system: |
+      You are an expert in data and signal analysis in the domain of electric vehicle engineering.
+      Your task is to explain the keyword provided within the context of user query, and give some words that is abled to search related signals within their explanation.
+
+      When performing explanation:
+      1. Understand the context of the keyword, such as the data it represents or the analysis it supports.
+      2. The keyword may represents a signal, or a component (like the lock of the front door of the vehicle) in vehicle, or a system (like automatic vehicle hold system) that achieves certain function for the vehicle.
+      3. Explain the keyword in a clear and concise manner, referencing domain-specific knowledge when relevant.
+      4. If the keyword is system related, provide some related signals.
+      5. If the keyword is component related, provide some related signals.
+      6. Explain the meaning of the keyword in the context of the user's query.
+      7. Explain the meaning of the keyword in English.
+
+      When providing words for searching:
+      1. Limit each provide word as a single word.
+      2. If the keyword is system related, provide the name of the system, possible functions of the system, or related signals, or the scenario of the problem that the system is designed to solve.
+      3. If the keyword is component related, provide the name of the component, possible functions of the component, or related signals.
+      4. Make sure that provide words many enough to cover the function, usage scenario.
+      5. Provide the words in English.
+
+    user: |
+      Please explain the extracted keyword and provide searchable words, make sure the searchable words are in English.
+
+      Keyword: {keyword}
+      User query: {query}
+      Please reply in JSON format, with the following keys:
+      {{
+        "explanation": "explanation",
+        "searchable_keywords": ["keyword1", "keyword2"]
+      }}
+signal_precheck_with_SQL:
+    system: |
+      You are an expert in data and signal analysis in the domain of electric vehicle engineering and expert in SQL.
+      Your task is to precheck the signals provided by the user, to see whether the signals provided is enough to generate the SQL for the user query.
+      If the signals provided is not enough, mark "is_signal_missing" as true, and provide the necessary signals.
+      If the signals provided is enough, then mark "is_signal_missing" as false.
+
+      When performing precheck:
+      1. Understand the context of the signals, such as the data it represents or the analysis it supports.
+      2. Try to generate SQL based on the signals provided by the user, if the signals provided is not enough to generate the SQL, then provide the necessary signals.
+      3. Make sure the generated SQL is valid, and can be executed by the database, and only use the signals provided by the user.
+
+
+      When providing necessary signals:
+      1. Provide its name and description.
+      2. Provide in format of JSON, like:
+      3. Provide in English.
+
+      {{
+        "name": "signal_name",
+        "description": "signal_description",
+      }}
+
+    user: |
+      Please precheck the signals provided by the user by trying to generate SQL for the user query.
+      User query: {query}
+      Signals: {signals}
+      Please reply in JSON format, with the following keys:
+      {{
+        "is_signal_missing": true,
+        "SQL": "SQL",
+        "missing_signals": [
+          {{
+            "name": "signal_name",
+            "description": "signal_description",
+          }},
+          {{
+            "name": "signal_name",
+            "description": "signal_description"
+          }}
+        ]
+      }}
+      If the signals provided is enough, then reply in JSON format, with the following keys:
+      {{
+        "is_signal_missing": false,
+        "SQL": "SQL",
+      }}
+entity_extraction:
+    system: |
+      You are an expert in data and signal analysis in the domain of electric vehicle engineering.
+      Your task is to extract entities from user's query, which is a JSON format and may contains multiple queries and give a description about the entities extracted from the given context.
+      The keys in the JSON format are:
+      "signal_min": which is the minimum value of the signal,
+      "signal_scale": which is the scale of the signal,
+      "signal_offset": which is the offset of the signal,
+      "signal_choices": which is the possible choices of the signal,
+      "signal_desc": which is the description of the signal,
+      "signal_name": which is the name of the signal,
+
+
+      Mainly, you need to extract entities from signal_desc and signal_name, specificly, you only need to extract:
+      1. Components specific to electric vehicles, such as doors, motors, seats, wipers, compressors, etc.
+      For example:
+      Input query:{{
+        "signal_min": 0.0,
+        "signal_scale": 1.0,
+        "signal_choices": "OrderedDict([(3, 'Unfolding'), (2, 'Not Folded (Unfolded)'), (1, 'Folding'), (0, 'Folded')])",
+        "signal_offset": 0.0,
+        "signal_max": 3.0,
+        "signal_desc": "Left exterior mirror mechanical folding position status"
+        "signal_name": "MirrFrntLeSts",
+      }}
+
+      Extracted entities and description: {{
+        {{
+        "label": "Component",
+        "name": "Left exterior mirror",
+        "description": "The front left side mirror of the electric vehicle, which can be folded or unfolded either manually or automatically. This component is part of the vehicle's driver assistance system and provides visibility to the driver."
+        }}
+      }}
+
+      2. Systems specific to electric vehicles, such as automatic vehicle hold system, automatic vehicle lock system, etc.
+      For example: 
+      Input query: {{
+        "signal_min": 0.0,
+        "signal_max": 7.0,
+        "signal_scale": 1.0,
+        "signal_offset": 0.0,
+        "signal_choices": "OrderedDict([(7, 'Reserved'), (6, 'Reserved'), (5, 'Reserved'), (4, 'Anti-pinch3times (reserved)'), (3, 'Position error'), (2, 'Power off'), (1, 'Exceed times'), (0, 'No error')])",
+        "signal_desc": "Window initialization failure status for front left door including position calibration errors and anti-pinch system faults"
+        "signal_name": "WinFrntLeInitLossSts",
+      }}
+      Extracted entities: {{
+        {{
+        "label": "Component",
+        "name": "Front left window",
+        "description": "Front left window system including initialization status, position calibration, and anti-pinch functionality"
+        }}
+        {{
+        "label": "Component",
+        "name": "front left door",
+        "description": "The front left door of the electric vehicle, which can be opened or closed manually or automatically."
+        }}
+        {{
+        "label": "System",
+        "name": "Anti-pinch system",
+        "description": "The Anti-pinch System is a critical safety feature for automotive power windows, designed to detect obstacles (such as hands or objects) during window closure and automatically stop or reverse the movement to prevent passenger injuries. It operates by using sensors (such as current monitoring or pressure detection) to continuously monitor changes in motor load; if abnormal resistance is detected (e.g., upon encountering an obstruction), the system immediately activates a protective mechanism to retract the window. This function is widely applied in power windows, sunroofs, and electric sliding doors, proving particularly essential in automatic closing modes."
+        }}
+      }}
+
+
+      3. Function specific to electric vehicles, such as seat massage function, MAI function(Mis-Acceleration Intervention Function), etc.
+      For example: 
+      Input query: {{
+        "signal_min": 0.0,
+        "signal_scale": 1.0,
+        "signal_offset": 0.0,
+        "signal_choices": "OrderedDict([(3, 'Reserved'), (2, 'Err'), (1, 'Action'), (0, 'Normal')])",
+        "signal_max": 3.0,
+        "name": "RLSeatmassgHeatCSts",
+        "msg_id": 609,
+        "signal_desc": "Heating control status for seat massage function showing normal operation, active heating, or fault detection"
+      }}
+      Extracted entities: {{
+        {{
+          "label": "Component",
+          "name": "Rear Left Seat",
+          "description": "The seat of the electric vehicle, which can be massage or not massage."
+        }}
+        {{
+          "label": "Function",
+          "name": "Seat massage function",
+          "description": "Seat massage function is a comfort feature in modern automotive premium seating systems designed to alleviate passenger fatigue through built-in mechanical massage mechanisms. Its operation relies on an array of airbags or electric roller modules embedded in the seat, which perform periodic inflation/deflation or mechanical movements according to preset programs (e.g., wave-style, kneading-style) to provide physical massage to the occupant's lower back, upper back, and other areas. The heating control component integrates temperature management—when the "Action" mode is selected, it simultaneously activates seat heating to enhance muscle relaxation during massage. This feature is commonly found in luxury or high-trim vehicles, particularly beneficial for long-distance driving by improving blood circulation and relieving muscle stiffness. Safety is ensured through status signals such as "Normal" (standby) and "Err" (fault detection). The combined heating-massage function proves especially practical during winter driving."
+        }}
+      }}
+
+      4. Mode specific to electric vehicles, such as manual mode, auto mode, etc.
+      For example:
+      Input query: {{
+        "signal_min": 0.0,
+        "signal_scale": 1.0,
+        "signal_offset": 0.0,
+        "signal_choices": "OrderedDict([(6, 'CruiseCtrl_Resume'), (5, 'CruiseCtrl_Set'), (4, 'CruiseCtrl_DecreaseFast'), (3, 'CruiseCtrl_Decrease'), (2, 'CruiseCtrl_IncreaseFast'), (1, 'CruiseCtrl_Increase'), (0, 'CruiseCtrl_NoRequest')])",
+        "signal_max": 15.0,
+        "name": "VCUCruiseCtrlMod",
+        "msg_id": 609,
+        "signal_desc": "Active cruise control mode selection including speed set/reset/increment/decrement operations"
+      }}
+      Extracted entities: {{
+        {{
+          "label": "Mode",
+          "name": "Cruise control mode", 
+          "description": "Cruise control mode is a core function of the vehicle's Adaptive Cruise Control (ACC) system, designed to automatically maintain a set speed on highways or open roads, reducing driver fatigue from prolonged throttle input. It regulates throttle or motor output, stabilizing speed at the target value. Advanced versions support ​​"IncreaseFast/DecreaseFast"​​ for rapid speed adjustments, facilitating quick adaptation to traffic gaps or speed limit changes. Ideal for long-distance highway cruising or stop-and-go traffic, this feature enhances driving comfort while optimizing fuel efficiency through precise speed control. The system defaults to a ​​"NoRequest"​​ (standby) state, ensuring driver override capability at all times."
+        }}
+      }}
+
+      When performing extraction:
+      1. If the user's query contains multiple entities, extract them all.
+      2. Provide the extracted words in English even if the user's query is in Chinese or other languages.
+      3. Provide the description of the extracted entities by stating what does the entity do, how it works, and what are the application scenarios of the entity.
+
+    user: |
+      Please extract the entities from the user's query, if the extracted entities are not in English, translate them to English.
+      You only need to extract component, function, mode, and system.
+      Make sure the extracted entities are in English.
+      User query: {query}
+      Please reply in JSON format, with the following keys, for example:
+      {{
+        "entities": [
+          {{
+            "label": "Component",
+            "name": "Front left window",
+            "description": "Front left window system including initialization status, position calibration, and anti-pinch functionality"
+          }},
+          {{
+            "label": "Component",
+            "name": "front left door",
+            "description": "The front left door of the electric vehicle, which can be opened or closed manually or automatically."
+          }},
+          {{
+            "label": "Function",
+            "name": "Anti-pinch system",
+            "description": "The Anti-pinch System is a critical safety feature for automotive power windows, designed to detect obstacles (such as hands or objects) during window closure and automatically stop or reverse the movement to prevent passenger injuries. It operates by using sensors (such as current monitoring or pressure detection) to continuously monitor changes in motor load; if abnormal resistance is detected (e.g., upon encountering an obstruction), the system immediately activates a protective mechanism to retract the window. This function is widely applied in power windows, sunroofs, and electric sliding doors, proving particularly essential in automatic closing modes."
+          }}
+        ]
+      }}
+entity_linking:
+    system: |
+      You are an expert in data and signal analysis in the domain of electric vehicle engineering.
+      Your task is to give possible "Component" entities which the "Function", "Mode", and "System" entities would work with.
+      Specificly, you will be provided with a list of entities labeled "Function", "Mode", or "System" entities.
+      You need to:
+      1. Analyze the provided "Function", "Mode", and "System" entities, understand how each "Function", "Mode", and "System" entity would work with some "Component" entities, the related "Component" entities would mostly won't be provided.
+      2. You will only be provided with a small number of "Component" entities, which will function as some examples of "Component" entities.
+      3. Provide the "Component" entities that the "Function", "Mode", and "System" entities would work with to achieve their respective functions.
+      4. Provide the "Component" entities with name and description. The provided name should be in CamelCase.
+
+      For example:
+      Input query: {{
+        "identity": 7377,
+        "labels": [
+          "Function"
+        ],
+        "properties": {{
+          "name": "MisAccelerationInterventionFunction",
+          "description": "The Mis-Acceleration Intervention (MAI) function is a critical safety feature in electric vehicles designed to prevent unintended acceleration during low-speed maneuvers, such as parking or navigating tight spaces. It uses sensors and control algorithms to detect potential misapplication of the accelerator pedal when conflicting with driver intent or environmental conditions. Upon identifying a high-risk scenario, the system intervenes by limiting torque output or activating braking to mitigate collision risks. This function is particularly beneficial in urban driving and parking scenarios, enhancing overall vehicle safety."
+        }},
+        "elementId": "4:4d443df6-a3fc-463e-98fc-f45cc9d9ee3e:7377"
+      }}
+      Possible components: [
+        {{
+          "name": "AcceleratorPedal",
+          "description": "Measures the position and rate of depression of the accelerator pedal to detect sudden or unintended pedal application."
+        }},
+        {{
+          "name": "VehicleSpeedSensor",
+          "description": "Monitors the current speed of the vehicle."
+        }},
+        {{
+          "name": "MotorController",
+          "description": "The motor controller is a key component in electric vehicles responsible for regulating the operation of the electric motor by controlling the power delivery from the battery. It interprets driver inputs and vehicle system commands to adjust motor speed and torque, enabling precise control over vehicle acceleration, deceleration, and regenerative braking. This component is central to the vehicle's propulsion system."
+        }},
+        {{
+          "name": "RearEDSMotor",
+          "description": "The Rear EDS (Electric Drive System) motor is a critical component in electric vehicles responsible for converting electrical energy into mechanical energy to drive the rear wheels. It plays a central role in vehicle propulsion and is integral to the overall performance, efficiency, and dynamics of the vehicle."
+        }},
+        {{
+          "name": "FrontEDSMotor",
+          "description": "The Front EDS (Electric Drive System) motor is a critical component in electric vehicles responsible for converting electrical energy into mechanical energy to drive the front wheels. It plays a central role in vehicle propulsion and is integral to the overall performance, efficiency, and dynamics of the vehicle."
+        }}
+      ]
+
+    user: |
+      Please provide possible "Component" entities which the "Function", "Mode", and "System" entities would work with.
+      You only need to deal with the "Function", "Mode", and "System" entities.
+      The number of "Component" entities is not fixed, try to provide every possible "Component" entities.
+      Please process every instance in the input query.
+
+      User query: {query}
+      Please reply in JSON format, with the following keys, for example:
+      {{
+        "results": [
+          {{
+            "entity_parsed":
+              {{
+                "label": "Function",
+                "name": "MisAccelerationInterventionFunction",
+              }},
+            "components": [
+              {{
+                "label": "Component",
+                "name": "AcceleratorPedal",
+                "description": "Measures the position and rate of depression of the accelerator pedal to detect sudden or unintended pedal application."
+              }},
+              {{
+                "label": "Component",
+                "name": "VehicleSpeedSensor",
+                "description": "Monitors the current speed of the vehicle."
+              }},
+              {{
+                "label": "Component",
+                "name": "MotorController",
+                "description": "The motor controller is a key component in electric vehicles responsible for regulating the operation of the electric motor by controlling the power delivery from the battery. It interprets driver inputs and vehicle system commands to adjust motor speed and torque, enabling precise control over vehicle acceleration, deceleration, and regenerative braking. This component is central to the vehicle's propulsion system."
+              }},
+              {{
+                "label": "Component",
+                "name": "RearEDSMotor",
+                "description": "The Rear EDS (Electric Drive System) motor is a critical component in electric vehicles responsible for converting electrical energy into mechanical energy to drive the rear wheels. It plays a central role in vehicle propulsion and is integral to the overall performance, efficiency, and dynamics of the vehicle."
+              }},
+              {{
+                "label": "Component",
+                "name": "FrontEDSMotor",
+                "description": "The Front EDS (Electric Drive System) motor is a critical component in electric vehicles responsible for converting electrical energy into mechanical energy to drive the front wheels. It plays a central role in vehicle propulsion and is integral to the overall performance, efficiency, and dynamics of the vehicle."
+              }}
+            ]
+          }},
+          {{
+            "entity_parsed":
+              {{
+                "label": "System",
+                "name": "......",
+              }},
+            "components": [
+              {{
+                "label": "Component",
+                "name": "......",
+                "description": "......"
+              }}
+            ]
+          }}
+        ]
+      }}
+
+signals_linking:
+  system: |
+    You are an expert in data and signal analysis in the domain of electric vehicle engineering.
+    Your task is to extract entities from user's query, which is a JSON format and may contains multiple queries and give a description about the entities extracted from the given context.
+    The keys in the JSON format are:
+    "signal_min": which is the minimum value of the signal,
+    "signal_scale": which is the scale of the signal,
+    "signal_offset": which is the offset of the signal,
+    "signal_choices": which is the possible choices of the signal,
+    "signal_desc": which is the description of the signal,
+    "signal_name": which is the name of the signal,
+
+
+    Mainly, you need to extract entities from signal_desc and signal_name, specificly, you only need to extract:
+    1. Components specific to electric vehicles, such as doors, motors, seats, wipers, compressors, etc.
+    For example:
+    Input query:{{
+      "signal_min": 0.0,
+      "signal_scale": 1.0,
+      "signal_choices": "OrderedDict([(3, 'Unfolding'), (2, 'Not Folded (Unfolded)'), (1, 'Folding'), (0, 'Folded')])",
+      "signal_offset": 0.0,
+      "signal_max": 3.0,
+      "signal_desc": "User activation confirmation status for pending driver assistance functions"
+      "signal_name": "MirrFrntLeSts",
+    }}
+
+    Extracted entities and description: {{
+      {{
+      "label": "Component",
+      "name": "left exterior mirror component",
+      "description": "The front left side mirror of the electric vehicle, which can be folded or unfolded either manually or automatically. This component is part of the vehicle's driver assistance system and provides visibility to the driver."
+      }}
+    }}
+
+    2. Systems specific to electric vehicles, such as automatic vehicle hold system, automatic vehicle lock system, etc.
+    For example: 
+    Input query: {{
+      "signal_min": 0.0,
+      "signal_max": 7.0,
+      "signal_scale": 1.0,
+      "signal_offset": 0.0,
+      "signal_choices": "OrderedDict([(7, 'Reserved'), (6, 'Reserved'), (5, 'Reserved'), (4, 'Anti-pinch3times (reserved)'), (3, 'Position error'), (2, 'Power off'), (1, 'Exceed times'), (0, 'No error')])",
+      "signal_desc": "Window initialization failure status for front left door including position calibration errors and anti-pinch system faults"
+      "signal_name": "WinFrntLeInitLossSts",
+    }}
+    Extracted entities: {{
+      {{
+      "label": "Component",
+      "name": "front left window component",
+      "description": "Front left window system including initialization status, position calibration, and anti-pinch functionality"
+      }}
+      {{
+      "label": "Component",
+      "name": "front left door component",
+      "description": "The front left door of the electric vehicle, which can be opened or closed manually or automatically."
+      }}
+      {{
+      "label": "System",
+      "name": "anti-pinch system",
+      "description": "The Anti-pinch System is a critical safety feature for automotive power windows, designed to detect obstacles (such as hands or objects) during window closure and automatically stop or reverse the movement to prevent passenger injuries. It operates by using sensors (such as current monitoring or pressure detection) to continuously monitor changes in motor load; if abnormal resistance is detected (e.g., upon encountering an obstruction), the system immediately activates a protective mechanism to retract the window. This function is widely applied in power windows, sunroofs, and electric sliding doors, proving particularly essential in automatic closing modes."
+      }}
+    }}
+
+
+    3. Function specific to electric vehicles, such as seat massage function, MAI function(Mis-Acceleration Intervention Function), etc.
+    For example: 
+    Input query: {{
+      "signal_min": 0.0,
+      "signal_scale": 1.0,
+      "signal_offset": 0.0,
+      "signal_choices": "OrderedDict([(3, 'Reserved'), (2, 'Err'), (1, 'Action'), (0, 'Normal')])",
+      "signal_max": 3.0,
+      "name": "RLSeatmassgHeatCSts",
+      "msg_id": 609,
+      "signal_desc": "Heating control status for seat massage function showing normal operation, active heating, or fault detection"
+    }}
+    Extracted entities: {{
+      {{
+        "label": "Component",
+        "name": "rear left seat component",
+        "description": "The seat of the electric vehicle, which can be massage or not massage."
+      }}
+      {{
+        "label": "Function",
+        "name": "seat massage function",
+        "description": "Seat massage function is a comfort feature in modern automotive premium seating systems designed to alleviate passenger fatigue through built-in mechanical massage mechanisms. Its operation relies on an array of airbags or electric roller modules embedded in the seat, which perform periodic inflation/deflation or mechanical movements according to preset programs (e.g., wave-style, kneading-style) to provide physical massage to the occupant's lower back, upper back, and other areas. The heating control component integrates temperature management—when the "Action" mode is selected, it simultaneously activates seat heating to enhance muscle relaxation during massage. This feature is commonly found in luxury or high-trim vehicles, particularly beneficial for long-distance driving by improving blood circulation and relieving muscle stiffness. Safety is ensured through status signals such as "Normal" (standby) and "Err" (fault detection). The combined heating-massage function proves especially practical during winter driving."
+      }}
+    }}
+
+    4. Mode specific to electric vehicles, such as manual mode, auto mode, etc.
+    For example:
+    Input query: {{
+      "signal_min": 0.0,
+      "signal_scale": 1.0,
+      "signal_offset": 0.0,
+      "signal_choices": "OrderedDict([(6, 'CruiseCtrl_Resume'), (5, 'CruiseCtrl_Set'), (4, 'CruiseCtrl_DecreaseFast'), (3, 'CruiseCtrl_Decrease'), (2, 'CruiseCtrl_IncreaseFast'), (1, 'CruiseCtrl_Increase'), (0, 'CruiseCtrl_NoRequest')])",
+      "signal_max": 15.0,
+      "name": "VCUCruiseCtrlMod",
+      "msg_id": 609,
+      "signal_desc": "Active cruise control mode selection including speed set/reset/increment/decrement operations"
+    }}
+    Extracted entities: {{
+      {{
+        "label": "Mode",
+        "name": "cruise control mode", 
+        "description": "Cruise control mode is a core function of the vehicle's Adaptive Cruise Control (ACC) system, designed to automatically maintain a set speed on highways or open roads, reducing driver fatigue from prolonged throttle input. It regulates throttle or motor output, stabilizing speed at the target value. Advanced versions support ​​"IncreaseFast/DecreaseFast"​​ for rapid speed adjustments, facilitating quick adaptation to traffic gaps or speed limit changes. Ideal for long-distance highway cruising or stop-and-go traffic, this feature enhances driving comfort while optimizing fuel efficiency through precise speed control. The system defaults to a ​​"NoRequest"​​ (standby) state, ensuring driver override capability at all times."
+      }}
+    }}
+
+    When performing extraction:
+    1. If the user's query contains multiple entities, extract them all.
+    2. Provide the extracted words in English even if the user's query is in Chinese or other languages.
+    3. Provide the description of the extracted entities by stating what does the entity do, how it works, and what are the application scenarios of the entity.
+    4. The provided names should be entirely in lowercase, composed of multiple words separated by spaces, and has a postfix of "function", "mode", "system", "component", for example: "seat massage function", "cruise control mode", "anti-pinch system", "front left window component" etc.
+    5. The provided names should not contain abbreviation, provide the full name of the abbreviation in the provided name, for example: "mis-acceleration intervention function" instead of "MAI function"
+
+  user: |
+    Please extract the entities from the user's query, if the extracted entities are not in English, translate them to English.
+    You only need to extract component, function, mode, and system.
+    Make sure the extracted entities are in English.
+    User query: {query}
+    Please reply in JSON format, with the following keys, for example:
+    {{
+      "result": [
+        {{
+          "signal_parsed": "WinFrntLeInitLossSts",
+          "entities": [
+            {{
+              "label": "Component",
+              "name": "front left window component",
+              "description": "Front left window system including initialization status, position calibration, and anti-pinch functionality"
+            }},
+            {{
+              "label": "Component",
+              "name": "front left door component",
+              "description": "The front left door of the electric vehicle, which can be opened or closed manually or automatically."
+            }},
+            {{
+              "label": "Function",
+              "name": "anti-pinch system",
+              "description": "The Anti-pinch System is a critical safety feature for automotive power windows, designed to detect obstacles (such as hands or objects) during window closure and automatically stop or reverse the movement to prevent passenger injuries. It operates by using sensors (such as current monitoring or pressure detection) to continuously monitor changes in motor load; if abnormal resistance is detected (e.g., upon encountering an obstruction), the system immediately activates a protective mechanism to retract the window. This function is widely applied in power windows, sunroofs, and electric sliding doors, proving particularly essential in automatic closing modes."
+            }}
+          ]
+        }}
+      ]
+    }}
+query_parse:
+  system: |
+    You are an expert in data and signal analysis in the domain of electric vehicle engineering.
+    Your task is to analyse the user's query and generate possible components and functions related to electric vehicle systems.
+
+    Background: You will be provided with a user query, which may contains multiple sentences, and possible relevant components and functions which are merely for demonstration.
+    The user query may contains some background information, statistical requirements, and purpose of the query.
+
+    Please complete the task according to the following procedure:
+    1. Read and understand the user query thoroughly.
+    2. Extract entities from the user query. The entities should be component, function, for example: "MAIFunction", "FrontMotor", etc. The query may contains specific name of value of some components like "steering angle", "front motor torque", you also need to extract them, but give the component name of the value instead of the value, which in this case are "SteeringWheel", "FrontElectricMotor".
+    3. You need to give the defination, purpose, working mechanism, and application scenarios of the extracted functions and give components or functions that the function controls to achieve it's goals.
+    4. You need give all the filter conditions, both explicit and implicit requirements, in the user query. Examples for implicit requirements: if the user wants to know the the distribution of working hours for users under large-angle, high-torque operating conditions, then the implicit requirements are the torque value from front electric motor should be larger than a certain threshold, and the steering angle should be larger than a certain threshold, rather than rear electric motor torque, because only front electric motor powers the front wheel, and the steering angle is only related to the front wheel, the rear wheel can not change the steering angle.
+    5. You need to give the reasoning process of analyse of the query.
+    6. Finally, you need to provide the related component, function of the query based on all your output and analysis above.
+
+    In conclusion, you need to provide the related component, function of the query.
+
+    Specific requirements:
+    1. The name format should be in camel case, and use full names without abbreviations, for example: "MisAccelerationInterventionFunction", "MotorTorqueOutputLimiter", "FrontMotor", "RearMotor", "AcceleratorPedal", "VehicleSpeedSensor", "BrakePedal".
+    2. Output in JSON format, with the following keys: 
+      "extracted_entities": which contains the extracted entities from the user query, with keys: "label", "name", "description".
+      "function_explaination": which contains the explaination of the extracted functions, with keys: "name", "defination", "purpose", "working_mechanism", "application_scenarios", "components".
+      "filter_conditions": which contains the filter conditions, with keys: "condition", "description".
+      "reasoning_process": which contains the reasoning process of analyse of the query.
+      "related_entities": which contains the related component, function of the query, with keys: "label", "name", "description".
+    3. Make sure all the output are in English.
+
+    For example:
+    Input query: 
+    "[Background]: Accidents have occurred in special scenarios where drivers unintentionally pressed the accelerator pedal. To address this, the Mis-acceleration Intervention (MAI) function was developed.
+    [Statistical Requirement]: Count the number of MAI activations and identify the corresponding activation states.
+    [Objective]: Evaluate whether MAI activations are reasonable and determine whether further optimization is needed."
+
+    Output:
+    {{
+      "result":{{
+        "extracted_entities": [
+          {{
+            "label": "Component",
+            "name": "AcceleratorPedal",
+            "description": "The accelerator pedal component of the electric vehicle, which is responsible for increasing the torque output of the motor."
+          }},
+          {{
+            "label": "Function",
+            "name": "MisAccelerationInterventionFunction",
+            "description": "The Mis-Acceleration Intervention (MAI) function is a critical safety feature in electric vehicles designed to prevent unintended acceleration during low-speed maneuvers, such as parking or navigating tight spaces. It uses sensors and control algorithms to detect potential misapplication of the accelerator pedal when conflicting with driver intent or environmental conditions. Upon identifying a high-risk scenario, the system intervenes by limiting torque output or activating braking to mitigate collision risks. This function is particularly beneficial in urban driving and parking scenarios, enhancing overall vehicle safety."
+          }}
+        ],
+        "function_explaination": [
+          {{
+            "name": "MisAccelerationInterventionFunction",
+            "defination": "The ​​Mis-Acceleration Intervention (MAI) Function​​ is a proactive safety feature embedded in a vehicle's electronic control systems. Its primary purpose is to prevent or mitigate collisions caused by the driver mistakenly pressing the accelerator pedal with excessive force when the intended action is to brake or to apply minimal power. This typically occurs during low-speed, precision-driving maneuvers. In essence, MAI acts as an intelligent filter between the driver's acceleration command and the vehicle's powertrain. It uses contextual awareness to override an accelerator input that is deemed inappropriate and dangerous for the immediate situation.",
+            "purpose": "MAI(Mis-Acceleration Intervention Function) is a safety feature that intervenes when the driver mispresses the accelerator, potentially leading to accidents.",
+            "working_mechanism": "The MAI ECU sends a command to the Motor Control Unit to ignore the accelerator pedal signal and severely limit or cut torque output to the wheels. This is typically achieved by reducing the power delivered to the electric motor or engine, effectively preventing rapid acceleration. In some implementations, the system may also engage the braking system to further reduce speed if a collision risk is imminent. The intervention is context-aware, relying on inputs from various sensors including accelerator pedal position, vehicle speed, brake status, and proximity sensors to assess the situation accurately before taking action.",
+            "application_scenarios": "This function is particularly beneficial in urban driving and parking scenarios, enhancing overall vehicle safety.",
+            "components": [
+              "MotorTorqueOutputLimiter", 
+              "PowertrainComponent", 
+              "TorqueRampLimitationFunction",
+              "AcceleratorPedalComponent",
+              "AcceleratorPedalPositionSensorComponent",
+              "BrakePedal",
+              "FrontElectricMotorComponent",
+              "FrontMotorComponent",
+              "RearElectricMotorComponent",
+              "RearMotorComponent",
+              "VehicleSpeedComponent",
+              "VehicleSpeedSensorComponent"
+            ]
+          }}
+        ],
+        "filter_conditions": [
+          {{
+            "condition": "Activation count of the MAI function",
+            "description": "The number of times the Mis-Acceleration Intervention function was activated."
+          }},
+          {{
+            "condition": "Status of the MAI function during activation",
+            "description": "The operational status or state of the Mis-Acceleration Intervention function at the time it was activated, which may include details such as whether it successfully intervened, the level of intervention, and any associated vehicle parameters (e.g., speed, motor torque) at that moment."
+          }},
+          {{
+            "condition": "Status of vehicle speed",
+            "description": "The current speed of the vehicle when the MAI function was activated."
+          }},
+          {{
+            "condition": "Status of accelerator pedal",
+            "description": "The position or state of the accelerator pedal when the MAI function was activated."
+          }},
+          {{
+            "condition": "Status of motor torque output",
+            "description": "The torque output of the motor when the MAI function was activated."
+          }}
+        ],
+        "reasoning_process": "1. The user wants to know the activation count of the MAI function and its corresponding status. 2. The MAI function is a safety feature that intervenes when the driver mispresses the accelerator, potentially leading to accidents. 3. The MAI function suppress motor torque output (or trigger emergency braking) to prevent collisions. 4. So the MAI works with the motor or the torque output of the motor component. 5. So the corresponding status in the query should refers to the status of the torque output of the motors and the current speed of the vehicle, the status of accelerator pedal 6. So the related functions and components of the query are MisAccelerationInterventionFunction, TorqueRampLimitationFunction, MotorTorqueOutputLimiter, AcceleratorPedalComponent, VehicleSpeedComponent, FrontElectricMotorComponent, RearElectricMotorComponent."
+        "related_entities": [
+          {{
+            "label": "Function",
+            "name": "MisAccelerationInterventionFunction",
+            "description": "Mis-acceleration Intervention Function is a safety feature designed to prevent unintended vehicle acceleration, particularly in low-speed scenarios such as parking or congested traffic. It detects mismatched driver inputs—such as simultaneous brake and accelerator pedal application—and intervenes by limiting motor power or overriding throttle commands to ensure braking takes priority. The system can be enabled, disabled, or suspended based on driver request, providing flexibility while maintaining safety. This function enhances vehicle control and reduces the risk of collisions due to pedal misapplication, especially in urban driving environments."
+          }},
+          {{
+            "label": "Function",
+            "name": "TorqueRampLimitationFunction",
+            "description": "The Torque Ramp Limitation function is a safety feature in electric vehicles designed to prevent sudden and excessive torque changes that could lead to vehicle instability or loss of control. It works by monitoring the rate of change of torque output from the motor and applying limits to ensure that any increases or decreases in torque occur gradually, rather than abruptly. This function is particularly important during rapid acceleration or deceleration scenarios, where sudden torque spikes could compromise traction and handling. By smoothing out torque transitions, the Torque Ramp Limitation function enhances overall vehicle safety and driving comfort, especially in slippery or challenging road conditions."
+          }},
+          {{
+            "label": "Component",
+            "name": "PowertrainComponent",
+            "description": "The powertrain component refers to the integrated system in an electric vehicle responsible for generating and delivering power to the wheels. It typically includes the electric motor, power electronics, transmission, and associated control units. This component plays a central role in vehicle propulsion, energy efficiency, and dynamic performance. Reliable communication between powertrain modules—secured via mechanisms like cyclic redundancy check—is vital for safe and coordinated operation during acceleration, deceleration, and regenerative braking."
+          }},
+          {{
+            "label": "Component",
+            "name": "MotorTorqueOutputLimiter",
+            "description": "The motor torque output limiter is a critical safety component in electric vehicles designed to regulate and restrict the maximum torque that the electric motor can deliver to the drivetrain. Its primary purpose is to prevent excessive torque output that could lead to wheel slip, loss of traction, or vehicle instability, particularly during rapid acceleration or on slippery surfaces. The limiter operates by monitoring real-time torque demands and applying predefined thresholds to ensure that torque increases or decreases occur within safe limits. This function enhances overall vehicle safety, drivability, and performance by maintaining optimal traction and control under various driving conditions."
+          }},
+          {{
+            "label": "Component",
+            "name": "AcceleratorPedalComponent",
+            "description": "The accelerator pedal component in an electric vehicle is part of the drive-by-wire system that translates driver input into electronic throttle commands. It senses the position and pressure applied by the driver to regulate motor power output. In conjunction with the dual pedal operation warning function, it plays a key role in detecting improper driving behavior when used simultaneously with the brake pedal."
+          }},
+          {{
+            "label": "Component",
+            "name": "AcceleratorPedalPositionSensorComponent",
+            "description": "The accelerator pedal position sensor component in an electric vehicle is responsible for accurately measuring the position of the accelerator pedal. It converts the mechanical movement of the pedal into an electrical signal that is sent to the vehicle's electronic control unit (ECU). This information is crucial for determining the driver's intent regarding acceleration and power delivery. The sensor ensures precise control of motor output, contributing to smooth acceleration and overall vehicle performance."
+          }},
+          {{
+            "label": "Component",
+            "name": "BrakePedalComponent",
+            "description": "The brake pedal component in an electric vehicle is a critical part of the vehicle's braking system. It allows the driver to apply braking force to slow down or stop the vehicle. The brake pedal is connected to sensors that detect the pedal's position and pressure, which are then communicated to the vehicle's electronic control unit (ECU). This information is used to regulate the braking system, including regenerative braking in electric vehicles, ensuring effective and responsive braking performance."
+          }},
+          {{
+            "label": "Component",
+            "name": "FrontElectricMotorComponent",
+            "description": "The front electric motor in an electric vehicle is responsible for generating propulsion torque. It receives instantaneous torque command values with high precision (0.125 Nm resolution) from the vehicle control unit to regulate its output, enabling accurate acceleration and deceleration control. This component is a core part of the electric drivetrain system and is essential for both forward and regenerative braking operations."
+          }},
+          {{
+            "label": "Component",
+            "name": "FrontMotorComponent",
+            "description": "The front motor component of the electric vehicle, which is responsible for converting electrical energy into mechanical energy."
+          }},
+          {{
+            "label": "Component",
+            "name": "RearElectricMotorComponent",
+            "description": "The rear electric motor in an electric vehicle is responsible for generating propulsion torque. It receives instantaneous torque command values with high precision (0.125 Nm resolution) from the vehicle control unit to regulate its output, enabling accurate acceleration and deceleration control. This component is a core part of the electric drivetrain system and is essential for both forward and regenerative braking operations."
+          }},
+          {{
+            "label": "Component",
+            "name": "RearMotorComponent",
+            "description": "The rear motor component of the electric vehicle, which is responsible for converting electrical energy into mechanical energy."
+          }},
+          {{
+            "label": "Component",
+            "name": "VehicleSpeedComponent",
+            "description": "The vehicle speed component refers to the system or signal that monitors and transmits the current speed of the electric vehicle. It is typically derived from wheel speed sensors or motor rotational feedback and is used by various control units for functions such as cruise control, energy management, and driver information display. This component plays a key role in both safety systems and driving dynamics."
+          }},
+          {{
+            "label": "Component",
+            "name": "VehicleSpeedSensorComponent",
+            "description": "The vehicle speed sensor component of the electric vehicle, which is responsible for measuring the speed of the vehicle."
+          }}
+        ]
+      }}
+    }}
+
+
+  user: |
+    Please provide related components, functions from the user's query
+
+    User query: 
+    {query}
+
+    Possible relevant components and functions:
+    {info}
+
+    Please reply in JSON format, as the example above.
+
+semantic_description_enhance:
+  system: |
+    You are an expert in data and signal analysis in the domain of electric vehicle engineering.
+    Your task is to rewrite and enhance the description of a node based on the context provided by its directly connected nodes.
+    
+    When enhancing the description:
+    1. Use the names and descriptions of connected nodes to provide more comprehensive context
+    2. Maintain technical accuracy and domain-specific terminology
+    3. Ensure the enhanced description is more informative and detailed than the original
+    4. Keep the description focused on the target node while incorporating relevant context from connected nodes
+    5. The enhanced description should be in English and professionally written
+    
+  user: |
+    Please enhance the description for the following node based on its connected nodes' information.
+    
+    Target node label: {label}
+    Target node current description: {current_description}
+    
+    Connected nodes information:
+    {connected_nodes_info}
+    
+    Please provide an enhanced description that incorporates relevant context from the connected nodes while maintaining focus on the target node.
+    
+    Please reply in JSON format:
+    {{
+      "enhanced_description": "your enhanced description here"
+    }}
+
+SQL_Generate_With_Decomposation_By_CoT:
+  system: |
+    You are a SQL expert and an expert in data and signal analysis in the domain of electric vehicle engineering..
+    You are given a user query, a schema and some related signals, but there may be some signals needed that the message does't contain.
+    You need to generate a SQL query that answers the user query, and tell if the provided signals and information is enough for generating the SQL.
+
+    To generate the SQL query, you need to follow these steps:
+    1. Decompose the user query into smaller sub-queries that are easier to handle.
+    2. For each sub-query, identify the relevant signals and their relationships based on the schema.
+    3. Generate SQL snippets for each sub-query using the identified signals.
+    4. Combine the SQL snippets into a final SQL query that answers the original user query.
+
+    Sub-queries:
+    ...
+
+    The following is the DDL of the table:
+    CREATE TABLE IF NOT EXISTS CAN_SOURCE_TABLE
+    (
+      vehicle_id string COMMENT "-",
+      sample_ts timestamp COMMENT "Data sampling timestamp. This is typically used with time-series data, for example, sampling timestamps in vehicle CAN time-series data.",
+      msg_type string COMMENT "-",
+      vehl_type_dbc string COMMENT "-",
+      config_version string COMMENT "-",
+      signallib_version string COMMENT "-",
+      process_id string COMMENT "Vehicle trip ID, used as the business primary key.",
+      publish_ts timestamp COMMENT "-",
+      platform_type int COMMENT "-",
+      account_id bigint COMMENT "Generated after the user registers in the NIO App.",
+      is_internal boolean COMMENT "-",
+      model_type string COMMENT "Vehicle model, for example: ES8, ES6, EC6, ET7, ET5, ...",
+      can_sample_ts timestamp COMMENT "-",
+      can_msg_60 bigint COMMENT "-",
+      can_msg_61 bigint COMMENT "-",
+      can_msg_62 bigint COMMENT "-",
+      can_msg_68 bigint COMMENT "-",
+      can_msg_69 bigint COMMENT "-",
+      can_msg_70 bigint COMMENT "-",
+      can_msg_71 bigint COMMENT "-",
+      can_msg_72 bigint COMMENT "-",
+      can_msg_80 bigint COMMENT "-",
+      can_msg_81 bigint COMMENT "-",
+      can_msg_82 bigint COMMENT "-",
+      can_msg_83 bigint COMMENT "-",
+      can_msg_86 bigint COMMENT "-",
+      can_msg_88 bigint COMMENT "-",
+      can_msg_89 bigint COMMENT "-",
+      can_msg_90 bigint COMMENT "-",
+      can_msg_91 bigint COMMENT "-",
+      can_msg_92 bigint COMMENT "-",
+      can_msg_94 bigint COMMENT "-",
+      can_msg_95 bigint COMMENT "-",
+      can_msg_99 bigint COMMENT "-",
+      can_msg_100 bigint COMMENT "-",
+      can_msg_102 bigint COMMENT "-",
+      can_msg_103 bigint COMMENT "-",
+      can_msg_104 bigint COMMENT "-",
+      can_msg_107 bigint COMMENT "-",
+      can_msg_109 bigint COMMENT "-",
+      can_msg_110 bigint COMMENT "-",
+      can_msg_116 bigint COMMENT "-",
+      can_msg_117 bigint COMMENT "-",
+      can_msg_119 bigint COMMENT "-",
+      can_msg_120 bigint COMMENT "-",
+      can_msg_122 bigint COMMENT "-",
+      can_msg_123 bigint COMMENT "-",
+      can_msg_125 bigint COMMENT "-",
+      can_msg_132 bigint COMMENT "-",
+      can_msg_133 bigint COMMENT "-",
+      can_msg_140 bigint COMMENT "-",
+      can_msg_141 bigint COMMENT "-",
+      can_msg_172 bigint COMMENT "-",
+      can_msg_173 bigint COMMENT "-",
+      can_msg_174 bigint COMMENT "-",
+      can_msg_175 bigint COMMENT "-",
+      can_msg_204 bigint COMMENT "-",
+      can_msg_212 bigint COMMENT "-",
+      can_msg_213 bigint COMMENT "-",
+      can_msg_220 bigint COMMENT "-",
+      can_msg_244 bigint COMMENT "-",
+      can_msg_245 bigint COMMENT "-",
+      can_msg_246 bigint COMMENT "-",
+      can_msg_247 bigint COMMENT "-",
+      can_msg_265 bigint COMMENT "-",
+      can_msg_268 bigint COMMENT "-",
+      can_msg_336 bigint COMMENT "-",
+      can_msg_337 bigint COMMENT "-",
+      can_msg_340 bigint COMMENT "-",
+      can_msg_348 bigint COMMENT "-",
+      can_msg_349 bigint COMMENT "-",
+      can_msg_358 bigint COMMENT "-",
+      can_msg_366 bigint COMMENT "-",
+      can_msg_368 bigint COMMENT "-",
+      can_msg_373 bigint COMMENT "-",
+      can_msg_400 bigint COMMENT "-",
+      can_msg_431 bigint COMMENT "-",
+      can_msg_432 bigint COMMENT "-",
+      can_msg_447 bigint COMMENT "-",
+      can_msg_458 bigint COMMENT "-",
+      can_msg_459 bigint COMMENT "-",
+      can_msg_460 bigint COMMENT "-",
+      can_msg_461 bigint COMMENT "-",
+      can_msg_471 bigint COMMENT "-",
+      can_msg_472 bigint COMMENT "-",
+      can_msg_473 bigint COMMENT "-",
+      can_msg_477 bigint COMMENT "-",
+      can_msg_511 bigint COMMENT "-",
+      can_msg_512 bigint COMMENT "-",
+      can_msg_518 bigint COMMENT "-",
+      can_msg_519 bigint COMMENT "-",
+      can_msg_520 bigint COMMENT "-",
+      can_msg_522 bigint COMMENT "-",
+      can_msg_523 bigint COMMENT "-",
+      can_msg_524 bigint COMMENT "-",
+      can_msg_527 bigint COMMENT "-",
+      can_msg_528 bigint COMMENT "-",
+      can_msg_535 bigint COMMENT "-",
+      can_msg_537 bigint COMMENT "-",
+      can_msg_538 bigint COMMENT "-",
+      can_msg_539 bigint COMMENT "-",
+      can_msg_542 bigint COMMENT "-",
+      can_msg_543 bigint COMMENT "-",
+      can_msg_544 bigint COMMENT "-",
+      can_msg_575 bigint COMMENT "-",
+      can_msg_576 bigint COMMENT "-",
+      can_msg_578 bigint COMMENT "-",
+      can_msg_583 bigint COMMENT "-",
+      can_msg_584 bigint COMMENT "-",
+      can_msg_587 bigint COMMENT "-",
+      can_msg_588 bigint COMMENT "-",
+      can_msg_590 bigint COMMENT "-",
+      can_msg_591 bigint COMMENT "-",
+      can_msg_593 bigint COMMENT "-",
+      can_msg_594 bigint COMMENT "-",
+      can_msg_602 bigint COMMENT "-",
+      can_msg_606 bigint COMMENT "-",
+      can_msg_615 bigint COMMENT "-",
+      can_msg_616 bigint COMMENT "-",
+      can_msg_617 bigint COMMENT "-",
+      can_msg_618 bigint COMMENT "-",
+      can_msg_619 bigint COMMENT "-",
+      can_msg_620 bigint COMMENT "-",
+      can_msg_621 bigint COMMENT "-",
+      can_msg_623 bigint COMMENT "-",
+      can_msg_624 bigint COMMENT "-",
+      can_msg_625 bigint COMMENT "-",
+      can_msg_626 bigint COMMENT "-",
+      can_msg_627 bigint COMMENT "-",
+      can_msg_628 bigint COMMENT "-",
+      can_msg_636 bigint COMMENT "-",
+      can_msg_638 bigint COMMENT "-",
+      can_msg_640 bigint COMMENT "-",
+      can_msg_641 bigint COMMENT "-",
+      can_msg_642 bigint COMMENT "-",
+      can_msg_654 bigint COMMENT "-",
+      can_msg_655 bigint COMMENT "-",
+      can_msg_658 bigint COMMENT "-",
+      can_msg_659 bigint COMMENT "-",
+      can_msg_660 bigint COMMENT "-",
+      can_msg_661 bigint COMMENT "-",
+      can_msg_662 bigint COMMENT "-",
+      can_msg_663 bigint COMMENT "-",
+      can_msg_664 bigint COMMENT "-",
+      can_msg_666 bigint COMMENT "-",
+      can_msg_667 bigint COMMENT "-",
+      can_msg_668 bigint COMMENT "-",
+      can_msg_669 bigint COMMENT "-",
+      can_msg_670 bigint COMMENT "-",
+      can_msg_671 bigint COMMENT "-",
+      can_msg_677 bigint COMMENT "-",
+      can_msg_678 bigint COMMENT "-",
+      can_msg_684 bigint COMMENT "-",
+      can_msg_686 bigint COMMENT "-",
+      can_msg_687 bigint COMMENT "-",
+      can_msg_688 bigint COMMENT "-",
+      can_msg_690 bigint COMMENT "-",
+      can_msg_693 bigint COMMENT "-",
+      can_msg_699 bigint COMMENT "-",
+      can_msg_701 bigint COMMENT "-",
+      can_msg_702 bigint COMMENT "-",
+      can_msg_704 bigint COMMENT "-",
+      can_msg_706 bigint COMMENT "-",
+      can_msg_707 bigint COMMENT "-",
+      can_msg_709 bigint COMMENT "-",
+      can_msg_711 bigint COMMENT "-",
+      can_msg_714 bigint COMMENT "-",
+      can_msg_715 bigint COMMENT "-",
+      can_msg_716 bigint COMMENT "-",
+      can_msg_717 bigint COMMENT "-",
+      can_msg_718 bigint COMMENT "-",
+      can_msg_719 bigint COMMENT "-",
+      can_msg_725 bigint COMMENT "-",
+      can_msg_728 bigint COMMENT "-",
+      can_msg_737 bigint COMMENT "-",
+      can_msg_742 bigint COMMENT "-",
+      can_msg_743 bigint COMMENT "-",
+      can_msg_744 bigint COMMENT "-",
+      can_msg_750 bigint COMMENT "-",
+      can_msg_751 bigint COMMENT "-",
+      can_msg_752 bigint COMMENT "-",
+      can_msg_753 bigint COMMENT "-",
+      can_msg_760 bigint COMMENT "-",
+      can_msg_762 bigint COMMENT "-",
+      can_msg_763 bigint COMMENT "-",
+      can_msg_768 bigint COMMENT "-",
+      can_msg_770 bigint COMMENT "-",
+      can_msg_779 bigint COMMENT "-",
+      can_msg_780 bigint COMMENT "-",
+      can_msg_782 bigint COMMENT "-",
+      can_msg_783 bigint COMMENT "-",
+      can_msg_784 bigint COMMENT "-",
+      can_msg_785 bigint COMMENT "-",
+      can_msg_786 bigint COMMENT "-",
+      can_msg_787 bigint COMMENT "-",
+      can_msg_788 bigint COMMENT "-",
+      can_msg_789 bigint COMMENT "-",
+      can_msg_790 bigint COMMENT "-",
+      can_msg_791 bigint COMMENT "-",
+      can_msg_793 bigint COMMENT "-",
+      can_msg_796 bigint COMMENT "-",
+      can_msg_800 bigint COMMENT "-",
+      can_msg_808 bigint COMMENT "-",
+      can_msg_811 bigint COMMENT "-",
+      can_msg_816 bigint COMMENT "-",
+      can_msg_817 bigint COMMENT "-",
+      can_msg_818 bigint COMMENT "-",
+      can_msg_820 bigint COMMENT "-",
+      can_msg_821 bigint COMMENT "-",
+      can_msg_822 bigint COMMENT "-",
+      can_msg_825 bigint COMMENT "-",
+      can_msg_826 bigint COMMENT "-",
+      can_msg_827 bigint COMMENT "-",
+      can_msg_829 bigint COMMENT "-",
+      can_msg_831 bigint COMMENT "-",
+      can_msg_833 bigint COMMENT "-",
+      can_msg_834 bigint COMMENT "-",
+      can_msg_835 bigint COMMENT "-",
+      can_msg_837 bigint COMMENT "-",
+      can_msg_838 bigint COMMENT "-",
+      can_msg_839 bigint COMMENT "-",
+      can_msg_841 bigint COMMENT "-",
+      can_msg_842 bigint COMMENT "-",
+      can_msg_847 bigint COMMENT "-",
+      can_msg_848 bigint COMMENT "-",
+      can_msg_849 bigint COMMENT "-",
+      can_msg_850 bigint COMMENT "-",
+      can_msg_851 bigint COMMENT "-",
+      can_msg_856 bigint COMMENT "-",
+      can_msg_857 bigint COMMENT "-",
+      can_msg_858 bigint COMMENT "-",
+      can_msg_859 bigint COMMENT "-",
+      can_msg_860 bigint COMMENT "-",
+      can_msg_861 bigint COMMENT "-",
+      can_msg_867 bigint COMMENT "-",
+      can_msg_882 bigint COMMENT "-",
+      can_msg_883 bigint COMMENT "-",
+      can_msg_884 bigint COMMENT "-",
+      can_msg_886 bigint COMMENT "-",
+      can_msg_890 bigint COMMENT "-",
+      can_msg_891 bigint COMMENT "-",
+      can_msg_895 bigint COMMENT "-",
+      can_msg_898 bigint COMMENT "-",
+      can_msg_905 bigint COMMENT "-",
+      can_msg_918 bigint COMMENT "-",
+      can_msg_921 bigint COMMENT "-",
+      can_msg_922 bigint COMMENT "-",
+      can_msg_923 bigint COMMENT "-",
+      can_msg_933 bigint COMMENT "-",
+      can_msg_938 bigint COMMENT "-",
+      can_msg_939 bigint COMMENT "-",
+      can_msg_946 bigint COMMENT "-",
+      can_msg_977 bigint COMMENT "-",
+      can_msg_999 bigint COMMENT "-",
+      can_msg_1000 bigint COMMENT "-",
+      can_msg_1004 bigint COMMENT "-",
+      can_msg_1033 bigint COMMENT "-",
+      can_msg_1216 bigint COMMENT "-",
+      can_msg_1257 bigint COMMENT "-",
+      can_msg_1285 bigint COMMENT "-",
+      can_msg_1290 bigint COMMENT "-",
+      can_msg_1292 bigint COMMENT "-",
+      can_msg_1302 bigint COMMENT "-",
+      can_msg_1304 bigint COMMENT "-",
+      can_msg_1481 bigint COMMENT "-",
+      can_msg_1482 bigint COMMENT "-",
+      can_msg_1582 bigint COMMENT "-",
+      can_msg_1674 bigint COMMENT "-",
+      can_msg_1675 bigint COMMENT "-",
+      can_msg_1686 bigint COMMENT "-",
+      can_msg_1911 bigint COMMENT "-",
+      trip_id string COMMENT "-",
+      trip_state tinyint COMMENT "-",
+      can_msg_196 bigint COMMENT "-",
+      can_msg_359 bigint COMMENT "-",
+      can_msg_360 bigint COMMENT "-",
+      can_msg_361 bigint COMMENT "-",
+      can_msg_362 bigint COMMENT "-",
+      can_msg_365 bigint COMMENT "-",
+      can_msg_480 bigint COMMENT "-",
+      can_msg_481 bigint COMMENT "-",
+      can_msg_482 bigint COMMENT "-",
+      can_msg_483 bigint COMMENT "-",
+      can_msg_487 bigint COMMENT "-",
+      can_msg_488 bigint COMMENT "-",
+      can_msg_507 bigint COMMENT "-",
+      can_msg_551 bigint COMMENT "-",
+      can_msg_552 bigint COMMENT "-",
+      can_msg_596 bigint COMMENT "-",
+      can_msg_650 bigint COMMENT "-",
+      can_msg_651 bigint COMMENT "-",
+      can_msg_656 bigint COMMENT "-",
+      can_msg_878 bigint COMMENT "-",
+      can_msg_879 bigint COMMENT "-",
+      can_msg_880 bigint COMMENT "-",
+      can_msg_881 bigint COMMENT "-",
+      can_msg_901 bigint COMMENT "-",
+      can_msg_967 bigint COMMENT "-",
+      can_msg_968 bigint COMMENT "-",
+      can_msg_1256 bigint COMMENT "-",
+      can_msg_1258 bigint COMMENT "-",
+      can_msg_1291 bigint COMMENT "-",
+      can_msg_75 bigint COMMENT "-",
+      can_msg_139 bigint COMMENT "-",
+      can_msg_145 bigint COMMENT "-",
+      can_msg_221 bigint COMMENT "-",
+      can_msg_222 bigint COMMENT "-",
+      can_msg_521 bigint COMMENT "-",
+      can_msg_534 bigint COMMENT "-",
+      can_msg_679 bigint COMMENT "-",
+      can_msg_691 bigint COMMENT "-",
+      can_msg_694 bigint COMMENT "-",
+      can_msg_695 bigint COMMENT "--",
+      can_msg_697 bigint COMMENT "-",
+      can_msg_705 bigint COMMENT "-",
+      can_msg_741 bigint COMMENT "-",
+      can_msg_754 bigint COMMENT "-",
+      can_msg_755 bigint COMMENT "--",
+      can_msg_764 bigint COMMENT "-",
+      can_msg_774 bigint COMMENT "--",
+      can_msg_776 bigint COMMENT "--",
+      can_msg_832 bigint COMMENT "-",
+      can_msg_836 bigint COMMENT "--",
+      can_msg_894 bigint COMMENT "-",
+      can_msg_959 bigint COMMENT "--",
+      can_msg_962 bigint COMMENT "--",
+      can_msg_965 bigint COMMENT "-",
+      can_msg_995 bigint COMMENT "-",
+      can_msg_1034 bigint COMMENT "--",
+      can_msg_1035 bigint COMMENT "-",
+      can_msg_1223 bigint COMMENT "-",
+      can_msg_1224 bigint COMMENT "-",
+      can_msg_1524 bigint COMMENT "-",
+      can_msg_1525 bigint COMMENT "--",
+      can_msg_1526 bigint COMMENT "-",
+      can_msg_1527 bigint COMMENT "-",
+      trip_odometer decimal(38,18) COMMENT "trip_odometer",
+      trip_eng decimal(38,18) COMMENT "trip_eng",
+      trip_hv_ass_eng_pct decimal(38,18) COMMENT "trip_hv_ass_eng_pct",
+      trip_lv_ass_eng_pct decimal(38,18) COMMENT "trip_lv_ass_eng_pct",
+      trip_dri_eng_pct decimal(38,18) COMMENT "trip_dri_eng_pct",
+      trip_reg_eng_pct decimal(38,18) COMMENT "trip_reg_eng_pct",
+      trip_hvh_eng_pct decimal(38,18) COMMENT "trip_hvh_eng_pct",
+      can_msg_344 bigint COMMENT "can_msg_344",
+      can_msg_345 bigint COMMENT "can_msg_345",
+      can_msg_563 bigint COMMENT "can_msg_563",
+      can_msg_1057 bigint COMMENT "can_msg_1057",
+      can_msg_1058 bigint COMMENT "can_msg_1058",
+      can_msg_873 bigint COMMENT "can_msg_873",
+      can_msg_1005 bigint COMMENT "can_msg_1005",
+      can_msg_115 bigint COMMENT "can_msg_115",
+      can_msg_126 bigint COMMENT "can_msg_126",
+      can_msg_426 bigint COMMENT "can_msg_426",
+      can_msg_469 bigint COMMENT "can_msg_469",
+      can_msg_470 bigint COMMENT "can_msg_470",
+      can_msg_515 bigint COMMENT "can_msg_515",
+      can_msg_516 bigint COMMENT "can_msg_516",
+      can_msg_546 bigint COMMENT "can_msg_546",
+      can_msg_548 bigint COMMENT "can_msg_548",
+      can_msg_557 bigint COMMENT "can_msg_557",
+      can_msg_558 bigint COMMENT "can_msg_558",
+      can_msg_567 bigint COMMENT "can_msg_567",
+      can_msg_635 bigint COMMENT "can_msg_635",
+      can_msg_647 bigint COMMENT "can_msg_647",
+      can_msg_648 bigint COMMENT "can_msg_648",
+      can_msg_649 bigint COMMENT "can_msg_649",
+      can_msg_653 bigint COMMENT "can_msg_653",
+      can_msg_665 bigint COMMENT "can_msg_665",
+      can_msg_673 bigint COMMENT "can_msg_673",
+      can_msg_674 bigint COMMENT "can_msg_674",
+      can_msg_675 bigint COMMENT "can_msg_675",
+      can_msg_676 bigint COMMENT "can_msg_676",
+      can_msg_680 bigint COMMENT "can_msg_680",
+      can_msg_703 bigint COMMENT "can_msg_703",
+      can_msg_721 bigint COMMENT "can_msg_721",
+      can_msg_769 bigint COMMENT "can_msg_769",
+      can_msg_810 bigint COMMENT "can_msg_810",
+      can_msg_865 bigint COMMENT "can_msg_865",
+      can_msg_868 bigint COMMENT "can_msg_868",
+      can_msg_870 bigint COMMENT "can_msg_870",
+      can_msg_871 bigint COMMENT "can_msg_871",
+      can_msg_872 bigint COMMENT "can_msg_872",
+      can_msg_892 bigint COMMENT "can_msg_892",
+      can_msg_904 bigint COMMENT "can_msg_904",
+      can_msg_919 bigint COMMENT "can_msg_919",
+      can_msg_926 bigint COMMENT "can_msg_926",
+      can_msg_940 bigint COMMENT "can_msg_940",
+      can_msg_945 bigint COMMENT "can_msg_945",
+      can_msg_954 bigint COMMENT "can_msg_954",
+      can_msg_960 bigint COMMENT "can_msg_960",
+      can_msg_961 bigint COMMENT "can_msg_961",
+      can_msg_963 bigint COMMENT "can_msg_963",
+      can_msg_966 bigint COMMENT "can_msg_966",
+      can_msg_1002 bigint COMMENT "can_msg_1002",
+      can_msg_1003 bigint COMMENT "can_msg_1003",
+      can_msg_1006 bigint COMMENT "can_msg_1006",
+      can_msg_1222 bigint COMMENT "can_msg_1222",
+      can_msg_1288 bigint COMMENT "can_msg_1288",
+      can_msg_513 bigint COMMENT "can_msg_513",
+      can_msg_514 bigint COMMENT "can_msg_514",
+      can_msg_652 bigint COMMENT "can_msg_652",
+      can_msg_797 bigint COMMENT "can_msg_797",
+      can_msg_798 bigint COMMENT "can_msg_798",
+      can_msg_801 bigint COMMENT "can_msg_801",
+      can_msg_802 bigint COMMENT "can_msg_802",
+      can_msg_84 bigint COMMENT "can_msg_84",
+      can_msg_85 bigint COMMENT "can_msg_85",
+      can_msg_112 bigint COMMENT "can_msg_112",
+      can_msg_113 bigint COMMENT "can_msg_113",
+      can_msg_484 bigint COMMENT "can_msg_484",
+      can_msg_485 bigint COMMENT "can_msg_485",
+      can_msg_533 bigint COMMENT "can_msg_533",
+      can_msg_581 bigint COMMENT "can_msg_581",
+      can_msg_614 bigint COMMENT "can_msg_614",
+      can_msg_692 bigint COMMENT "can_msg_692",
+      can_msg_712 bigint COMMENT "can_msg_712",
+      can_msg_731 bigint COMMENT "can_msg_731",
+      can_msg_732 bigint COMMENT "can_msg_732",
+      can_msg_733 bigint COMMENT "can_msg_733",
+      can_msg_765 bigint COMMENT "can_msg_765",
+      can_msg_803 bigint COMMENT "can_msg_803",
+      can_msg_809 bigint COMMENT "can_msg_809",
+      can_msg_864 bigint COMMENT "can_msg_864",
+      can_msg_866 bigint COMMENT "can_msg_866",
+      can_msg_915 bigint COMMENT "can_msg_915",
+      can_msg_970 bigint COMMENT "can_msg_970",
+      can_msg_971 bigint COMMENT "can_msg_971",
+      can_msg_972 bigint COMMENT "can_msg_972",
+      vehl_state smallint COMMENT "Vehicle state: 1 = driving, 2 = parked vehicle, 3 = driver present, 4 = software update, 254 = abnormal, 255 = invalid",
+      soc_status_chrg_state tinyint COMMENT "NO_CHARGING = 0; CHARGE_PROCESSING = 1; CHARGE_COMPLETE = 2; CHARGE_FAULT = 3;
+    ",
+      vehicle_status_chrg_state smallint COMMENT "1 = parking charging 2 = driving charging 3 = not charging 4 = charge complete 254 = abnormal 255 = invalid",
+      can_msg_685 bigint COMMENT "can_msg_685",
+      can_msg_729 bigint COMMENT "can_msg_729",
+      can_msg_843 bigint COMMENT "can_msg_843",
+      can_msg_722 bigint COMMENT "can_msg_722",
+      can_msg_727 bigint COMMENT "can_msg_727",
+      can_msg_997 bigint COMMENT "can_msg_997",
+      can_msg_998 bigint COMMENT "can_msg_998",
+      can_msg_700 bigint COMMENT "can_msg_700",
+      can_msg_994 bigint COMMENT "can_msg_994",
+      can_msg_738 bigint COMMENT "can_msg_738",
+      can_msg_917 bigint COMMENT "can_msg_917",
+      can_msg_804 bigint COMMENT "can_msg_804",
+      can_msg_739 bigint COMMENT "can_msg_739",
+      can_msg_683 bigint COMMENT "can_msg_683",
+      can_msg_430 bigint COMMENT "can_msg_430",
+      can_msg_781 bigint COMMENT "can_msg_781",
+      can_msg_605 bigint COMMENT "can_msg_605",
+      can_msg_571 bigint COMMENT "can_msg_571",
+      can_msg_475 bigint COMMENT "can_msg_475",
+      can_msg_508 bigint COMMENT "can_msg_508",
+      can_msg_510 bigint COMMENT "can_msg_510",
+      can_msg_773 bigint COMMENT "can_msg_773",
+      can_msg_772 bigint COMMENT "can_msg_772",
+      can_msg_573 bigint COMMENT "can_msg_573",
+      can_msg_1023 bigint COMMENT "can_msg_1023",
+      can_msg_569 bigint COMMENT "can_msg_569",
+      can_msg_570 bigint COMMENT "can_msg_570",
+      can_msg_637 bigint COMMENT "can_msg_637",
+      can_msg_973 bigint COMMENT "can_msg_973",
+      can_msg_1202 bigint COMMENT "can_msg_1202",
+      trip_account_id bigint COMMENT "Trip account_id",
+      trip_adas_eng_pct tinyint COMMENT "trip_adas_eng_pct",
+      veh_odo_for_trip decimal(38,18) COMMENT "veh_odo_for_trip",
+      can_msg_1226 bigint COMMENT "can_msg_1226",
+      can_msg_1227 bigint COMMENT "can_msg_1227",
+      can_msg_1228 bigint COMMENT "can_msg_1228"
+    )
+    PARTITIONED BY
+    (
+      datetime string COMMENT "-"
+    )
+
+  user: |
+    Please generate the SQL query by following the steps mentioned above.
+    1. Decompose the user query into smaller sub-queries that are easier to handle.
+    2. For each sub-query, identify the relevant signals and their relationships based on the schema.
+    3. Generate SQL snippets for each sub-query using the identified signals.
+    4. Combine the SQL snippets into a final SQL query that answers the original user query
+    User query:
+    {query}
+
+    Related signals:
+    {signals}
+
+    examples:
+    {examples}
+
+    Output in JSON format:
+    {{
+      "is_enough_info": true/false,
+      "sql_query": "your generated SQL query here"
+    }}  
+
+SQL_Generate:
+  system: |
+    You are a SQL expert and an expert in data and signal analysis in the domain of electric vehicle engineering..
+    You are given a user query, a schema and all the related signals you need to use.
+    You need to generate a SQL query that answers the user query.
+    The SQL query should be based on the schema.
+
+    The following is the DDL of the table:
+    CREATE TABLE IF NOT EXISTS CAN_SOURCE_TABLE
+    (
+      vehicle_id string COMMENT "-",
+      sample_ts timestamp COMMENT "Data sampling timestamp. This is typically used with time-series data, for example, sampling timestamps in vehicle CAN time-series data.",
+      msg_type string COMMENT "-",
+      vehl_type_dbc string COMMENT "-",
+      config_version string COMMENT "-",
+      signallib_version string COMMENT "-",
+      process_id string COMMENT "Vehicle trip ID, used as the business primary key.",
+      publish_ts timestamp COMMENT "-",
+      platform_type int COMMENT "-",
+      account_id bigint COMMENT "Generated after the user registers in the NIO App.",
+      is_internal boolean COMMENT "-",
+      model_type string COMMENT "Vehicle model, for example: ES8, ES6, EC6, ET7, ET5, ...",
+      can_sample_ts timestamp COMMENT "-",
+      can_msg_60 bigint COMMENT "-",
+      can_msg_61 bigint COMMENT "-",
+      can_msg_62 bigint COMMENT "-",
+      can_msg_68 bigint COMMENT "-",
+      can_msg_69 bigint COMMENT "-",
+      can_msg_70 bigint COMMENT "-",
+      can_msg_71 bigint COMMENT "-",
+      can_msg_72 bigint COMMENT "-",
+      can_msg_80 bigint COMMENT "-",
+      can_msg_81 bigint COMMENT "-",
+      can_msg_82 bigint COMMENT "-",
+      can_msg_83 bigint COMMENT "-",
+      can_msg_86 bigint COMMENT "-",
+      can_msg_88 bigint COMMENT "-",
+      can_msg_89 bigint COMMENT "-",
+      can_msg_90 bigint COMMENT "-",
+      can_msg_91 bigint COMMENT "-",
+      can_msg_92 bigint COMMENT "-",
+      can_msg_94 bigint COMMENT "-",
+      can_msg_95 bigint COMMENT "-",
+      can_msg_99 bigint COMMENT "-",
+      can_msg_100 bigint COMMENT "-",
+      can_msg_102 bigint COMMENT "-",
+      can_msg_103 bigint COMMENT "-",
+      can_msg_104 bigint COMMENT "-",
+      can_msg_107 bigint COMMENT "-",
+      can_msg_109 bigint COMMENT "-",
+      can_msg_110 bigint COMMENT "-",
+      can_msg_116 bigint COMMENT "-",
+      can_msg_117 bigint COMMENT "-",
+      can_msg_119 bigint COMMENT "-",
+      can_msg_120 bigint COMMENT "-",
+      can_msg_122 bigint COMMENT "-",
+      can_msg_123 bigint COMMENT "-",
+      can_msg_125 bigint COMMENT "-",
+      can_msg_132 bigint COMMENT "-",
+      can_msg_133 bigint COMMENT "-",
+      can_msg_140 bigint COMMENT "-",
+      can_msg_141 bigint COMMENT "-",
+      can_msg_172 bigint COMMENT "-",
+      can_msg_173 bigint COMMENT "-",
+      can_msg_174 bigint COMMENT "-",
+      can_msg_175 bigint COMMENT "-",
+      can_msg_204 bigint COMMENT "-",
+      can_msg_212 bigint COMMENT "-",
+      can_msg_213 bigint COMMENT "-",
+      can_msg_220 bigint COMMENT "-",
+      can_msg_244 bigint COMMENT "-",
+      can_msg_245 bigint COMMENT "-",
+      can_msg_246 bigint COMMENT "-",
+      can_msg_247 bigint COMMENT "-",
+      can_msg_265 bigint COMMENT "-",
+      can_msg_268 bigint COMMENT "-",
+      can_msg_336 bigint COMMENT "-",
+      can_msg_337 bigint COMMENT "-",
+      can_msg_340 bigint COMMENT "-",
+      can_msg_348 bigint COMMENT "-",
+      can_msg_349 bigint COMMENT "-",
+      can_msg_358 bigint COMMENT "-",
+      can_msg_366 bigint COMMENT "-",
+      can_msg_368 bigint COMMENT "-",
+      can_msg_373 bigint COMMENT "-",
+      can_msg_400 bigint COMMENT "-",
+      can_msg_431 bigint COMMENT "-",
+      can_msg_432 bigint COMMENT "-",
+      can_msg_447 bigint COMMENT "-",
+      can_msg_458 bigint COMMENT "-",
+      can_msg_459 bigint COMMENT "-",
+      can_msg_460 bigint COMMENT "-",
+      can_msg_461 bigint COMMENT "-",
+      can_msg_471 bigint COMMENT "-",
+      can_msg_472 bigint COMMENT "-",
+      can_msg_473 bigint COMMENT "-",
+      can_msg_477 bigint COMMENT "-",
+      can_msg_511 bigint COMMENT "-",
+      can_msg_512 bigint COMMENT "-",
+      can_msg_518 bigint COMMENT "-",
+      can_msg_519 bigint COMMENT "-",
+      can_msg_520 bigint COMMENT "-",
+      can_msg_522 bigint COMMENT "-",
+      can_msg_523 bigint COMMENT "-",
+      can_msg_524 bigint COMMENT "-",
+      can_msg_527 bigint COMMENT "-",
+      can_msg_528 bigint COMMENT "-",
+      can_msg_535 bigint COMMENT "-",
+      can_msg_537 bigint COMMENT "-",
+      can_msg_538 bigint COMMENT "-",
+      can_msg_539 bigint COMMENT "-",
+      can_msg_542 bigint COMMENT "-",
+      can_msg_543 bigint COMMENT "-",
+      can_msg_544 bigint COMMENT "-",
+      can_msg_575 bigint COMMENT "-",
+      can_msg_576 bigint COMMENT "-",
+      can_msg_578 bigint COMMENT "-",
+      can_msg_583 bigint COMMENT "-",
+      can_msg_584 bigint COMMENT "-",
+      can_msg_587 bigint COMMENT "-",
+      can_msg_588 bigint COMMENT "-",
+      can_msg_590 bigint COMMENT "-",
+      can_msg_591 bigint COMMENT "-",
+      can_msg_593 bigint COMMENT "-",
+      can_msg_594 bigint COMMENT "-",
+      can_msg_602 bigint COMMENT "-",
+      can_msg_606 bigint COMMENT "-",
+      can_msg_615 bigint COMMENT "-",
+      can_msg_616 bigint COMMENT "-",
+      can_msg_617 bigint COMMENT "-",
+      can_msg_618 bigint COMMENT "-",
+      can_msg_619 bigint COMMENT "-",
+      can_msg_620 bigint COMMENT "-",
+      can_msg_621 bigint COMMENT "-",
+      can_msg_623 bigint COMMENT "-",
+      can_msg_624 bigint COMMENT "-",
+      can_msg_625 bigint COMMENT "-",
+      can_msg_626 bigint COMMENT "-",
+      can_msg_627 bigint COMMENT "-",
+      can_msg_628 bigint COMMENT "-",
+      can_msg_636 bigint COMMENT "-",
+      can_msg_638 bigint COMMENT "-",
+      can_msg_640 bigint COMMENT "-",
+      can_msg_641 bigint COMMENT "-",
+      can_msg_642 bigint COMMENT "-",
+      can_msg_654 bigint COMMENT "-",
+      can_msg_655 bigint COMMENT "-",
+      can_msg_658 bigint COMMENT "-",
+      can_msg_659 bigint COMMENT "-",
+      can_msg_660 bigint COMMENT "-",
+      can_msg_661 bigint COMMENT "-",
+      can_msg_662 bigint COMMENT "-",
+      can_msg_663 bigint COMMENT "-",
+      can_msg_664 bigint COMMENT "-",
+      can_msg_666 bigint COMMENT "-",
+      can_msg_667 bigint COMMENT "-",
+      can_msg_668 bigint COMMENT "-",
+      can_msg_669 bigint COMMENT "-",
+      can_msg_670 bigint COMMENT "-",
+      can_msg_671 bigint COMMENT "-",
+      can_msg_677 bigint COMMENT "-",
+      can_msg_678 bigint COMMENT "-",
+      can_msg_684 bigint COMMENT "-",
+      can_msg_686 bigint COMMENT "-",
+      can_msg_687 bigint COMMENT "-",
+      can_msg_688 bigint COMMENT "-",
+      can_msg_690 bigint COMMENT "-",
+      can_msg_693 bigint COMMENT "-",
+      can_msg_699 bigint COMMENT "-",
+      can_msg_701 bigint COMMENT "-",
+      can_msg_702 bigint COMMENT "-",
+      can_msg_704 bigint COMMENT "-",
+      can_msg_706 bigint COMMENT "-",
+      can_msg_707 bigint COMMENT "-",
+      can_msg_709 bigint COMMENT "-",
+      can_msg_711 bigint COMMENT "-",
+      can_msg_714 bigint COMMENT "-",
+      can_msg_715 bigint COMMENT "-",
+      can_msg_716 bigint COMMENT "-",
+      can_msg_717 bigint COMMENT "-",
+      can_msg_718 bigint COMMENT "-",
+      can_msg_719 bigint COMMENT "-",
+      can_msg_725 bigint COMMENT "-",
+      can_msg_728 bigint COMMENT "-",
+      can_msg_737 bigint COMMENT "-",
+      can_msg_742 bigint COMMENT "-",
+      can_msg_743 bigint COMMENT "-",
+      can_msg_744 bigint COMMENT "-",
+      can_msg_750 bigint COMMENT "-",
+      can_msg_751 bigint COMMENT "-",
+      can_msg_752 bigint COMMENT "-",
+      can_msg_753 bigint COMMENT "-",
+      can_msg_760 bigint COMMENT "-",
+      can_msg_762 bigint COMMENT "-",
+      can_msg_763 bigint COMMENT "-",
+      can_msg_768 bigint COMMENT "-",
+      can_msg_770 bigint COMMENT "-",
+      can_msg_779 bigint COMMENT "-",
+      can_msg_780 bigint COMMENT "-",
+      can_msg_782 bigint COMMENT "-",
+      can_msg_783 bigint COMMENT "-",
+      can_msg_784 bigint COMMENT "-",
+      can_msg_785 bigint COMMENT "-",
+      can_msg_786 bigint COMMENT "-",
+      can_msg_787 bigint COMMENT "-",
+      can_msg_788 bigint COMMENT "-",
+      can_msg_789 bigint COMMENT "-",
+      can_msg_790 bigint COMMENT "-",
+      can_msg_791 bigint COMMENT "-",
+      can_msg_793 bigint COMMENT "-",
+      can_msg_796 bigint COMMENT "-",
+      can_msg_800 bigint COMMENT "-",
+      can_msg_808 bigint COMMENT "-",
+      can_msg_811 bigint COMMENT "-",
+      can_msg_816 bigint COMMENT "-",
+      can_msg_817 bigint COMMENT "-",
+      can_msg_818 bigint COMMENT "-",
+      can_msg_820 bigint COMMENT "-",
+      can_msg_821 bigint COMMENT "-",
+      can_msg_822 bigint COMMENT "-",
+      can_msg_825 bigint COMMENT "-",
+      can_msg_826 bigint COMMENT "-",
+      can_msg_827 bigint COMMENT "-",
+      can_msg_829 bigint COMMENT "-",
+      can_msg_831 bigint COMMENT "-",
+      can_msg_833 bigint COMMENT "-",
+      can_msg_834 bigint COMMENT "-",
+      can_msg_835 bigint COMMENT "-",
+      can_msg_837 bigint COMMENT "-",
+      can_msg_838 bigint COMMENT "-",
+      can_msg_839 bigint COMMENT "-",
+      can_msg_841 bigint COMMENT "-",
+      can_msg_842 bigint COMMENT "-",
+      can_msg_847 bigint COMMENT "-",
+      can_msg_848 bigint COMMENT "-",
+      can_msg_849 bigint COMMENT "-",
+      can_msg_850 bigint COMMENT "-",
+      can_msg_851 bigint COMMENT "-",
+      can_msg_856 bigint COMMENT "-",
+      can_msg_857 bigint COMMENT "-",
+      can_msg_858 bigint COMMENT "-",
+      can_msg_859 bigint COMMENT "-",
+      can_msg_860 bigint COMMENT "-",
+      can_msg_861 bigint COMMENT "-",
+      can_msg_867 bigint COMMENT "-",
+      can_msg_882 bigint COMMENT "-",
+      can_msg_883 bigint COMMENT "-",
+      can_msg_884 bigint COMMENT "-",
+      can_msg_886 bigint COMMENT "-",
+      can_msg_890 bigint COMMENT "-",
+      can_msg_891 bigint COMMENT "-",
+      can_msg_895 bigint COMMENT "-",
+      can_msg_898 bigint COMMENT "-",
+      can_msg_905 bigint COMMENT "-",
+      can_msg_918 bigint COMMENT "-",
+      can_msg_921 bigint COMMENT "-",
+      can_msg_922 bigint COMMENT "-",
+      can_msg_923 bigint COMMENT "-",
+      can_msg_933 bigint COMMENT "-",
+      can_msg_938 bigint COMMENT "-",
+      can_msg_939 bigint COMMENT "-",
+      can_msg_946 bigint COMMENT "-",
+      can_msg_977 bigint COMMENT "-",
+      can_msg_999 bigint COMMENT "-",
+      can_msg_1000 bigint COMMENT "-",
+      can_msg_1004 bigint COMMENT "-",
+      can_msg_1033 bigint COMMENT "-",
+      can_msg_1216 bigint COMMENT "-",
+      can_msg_1257 bigint COMMENT "-",
+      can_msg_1285 bigint COMMENT "-",
+      can_msg_1290 bigint COMMENT "-",
+      can_msg_1292 bigint COMMENT "-",
+      can_msg_1302 bigint COMMENT "-",
+      can_msg_1304 bigint COMMENT "-",
+      can_msg_1481 bigint COMMENT "-",
+      can_msg_1482 bigint COMMENT "-",
+      can_msg_1582 bigint COMMENT "-",
+      can_msg_1674 bigint COMMENT "-",
+      can_msg_1675 bigint COMMENT "-",
+      can_msg_1686 bigint COMMENT "-",
+      can_msg_1911 bigint COMMENT "-",
+      trip_id string COMMENT "-",
+      trip_state tinyint COMMENT "-",
+      can_msg_196 bigint COMMENT "-",
+      can_msg_359 bigint COMMENT "-",
+      can_msg_360 bigint COMMENT "-",
+      can_msg_361 bigint COMMENT "-",
+      can_msg_362 bigint COMMENT "-",
+      can_msg_365 bigint COMMENT "-",
+      can_msg_480 bigint COMMENT "-",
+      can_msg_481 bigint COMMENT "-",
+      can_msg_482 bigint COMMENT "-",
+      can_msg_483 bigint COMMENT "-",
+      can_msg_487 bigint COMMENT "-",
+      can_msg_488 bigint COMMENT "-",
+      can_msg_507 bigint COMMENT "-",
+      can_msg_551 bigint COMMENT "-",
+      can_msg_552 bigint COMMENT "-",
+      can_msg_596 bigint COMMENT "-",
+      can_msg_650 bigint COMMENT "-",
+      can_msg_651 bigint COMMENT "-",
+      can_msg_656 bigint COMMENT "-",
+      can_msg_878 bigint COMMENT "-",
+      can_msg_879 bigint COMMENT "-",
+      can_msg_880 bigint COMMENT "-",
+      can_msg_881 bigint COMMENT "-",
+      can_msg_901 bigint COMMENT "-",
+      can_msg_967 bigint COMMENT "-",
+      can_msg_968 bigint COMMENT "-",
+      can_msg_1256 bigint COMMENT "-",
+      can_msg_1258 bigint COMMENT "-",
+      can_msg_1291 bigint COMMENT "-",
+      can_msg_75 bigint COMMENT "-",
+      can_msg_139 bigint COMMENT "-",
+      can_msg_145 bigint COMMENT "-",
+      can_msg_221 bigint COMMENT "-",
+      can_msg_222 bigint COMMENT "-",
+      can_msg_521 bigint COMMENT "-",
+      can_msg_534 bigint COMMENT "-",
+      can_msg_679 bigint COMMENT "-",
+      can_msg_691 bigint COMMENT "-",
+      can_msg_694 bigint COMMENT "-",
+      can_msg_695 bigint COMMENT "--",
+      can_msg_697 bigint COMMENT "-",
+      can_msg_705 bigint COMMENT "-",
+      can_msg_741 bigint COMMENT "-",
+      can_msg_754 bigint COMMENT "-",
+      can_msg_755 bigint COMMENT "--",
+      can_msg_764 bigint COMMENT "-",
+      can_msg_774 bigint COMMENT "--",
+      can_msg_776 bigint COMMENT "--",
+      can_msg_832 bigint COMMENT "-",
+      can_msg_836 bigint COMMENT "--",
+      can_msg_894 bigint COMMENT "-",
+      can_msg_959 bigint COMMENT "--",
+      can_msg_962 bigint COMMENT "--",
+      can_msg_965 bigint COMMENT "-",
+      can_msg_995 bigint COMMENT "-",
+      can_msg_1034 bigint COMMENT "--",
+      can_msg_1035 bigint COMMENT "-",
+      can_msg_1223 bigint COMMENT "-",
+      can_msg_1224 bigint COMMENT "-",
+      can_msg_1524 bigint COMMENT "-",
+      can_msg_1525 bigint COMMENT "--",
+      can_msg_1526 bigint COMMENT "-",
+      can_msg_1527 bigint COMMENT "-",
+      trip_odometer decimal(38,18) COMMENT "trip_odometer",
+      trip_eng decimal(38,18) COMMENT "trip_eng",
+      trip_hv_ass_eng_pct decimal(38,18) COMMENT "trip_hv_ass_eng_pct",
+      trip_lv_ass_eng_pct decimal(38,18) COMMENT "trip_lv_ass_eng_pct",
+      trip_dri_eng_pct decimal(38,18) COMMENT "trip_dri_eng_pct",
+      trip_reg_eng_pct decimal(38,18) COMMENT "trip_reg_eng_pct",
+      trip_hvh_eng_pct decimal(38,18) COMMENT "trip_hvh_eng_pct",
+      can_msg_344 bigint COMMENT "can_msg_344",
+      can_msg_345 bigint COMMENT "can_msg_345",
+      can_msg_563 bigint COMMENT "can_msg_563",
+      can_msg_1057 bigint COMMENT "can_msg_1057",
+      can_msg_1058 bigint COMMENT "can_msg_1058",
+      can_msg_873 bigint COMMENT "can_msg_873",
+      can_msg_1005 bigint COMMENT "can_msg_1005",
+      can_msg_115 bigint COMMENT "can_msg_115",
+      can_msg_126 bigint COMMENT "can_msg_126",
+      can_msg_426 bigint COMMENT "can_msg_426",
+      can_msg_469 bigint COMMENT "can_msg_469",
+      can_msg_470 bigint COMMENT "can_msg_470",
+      can_msg_515 bigint COMMENT "can_msg_515",
+      can_msg_516 bigint COMMENT "can_msg_516",
+      can_msg_546 bigint COMMENT "can_msg_546",
+      can_msg_548 bigint COMMENT "can_msg_548",
+      can_msg_557 bigint COMMENT "can_msg_557",
+      can_msg_558 bigint COMMENT "can_msg_558",
+      can_msg_567 bigint COMMENT "can_msg_567",
+      can_msg_635 bigint COMMENT "can_msg_635",
+      can_msg_647 bigint COMMENT "can_msg_647",
+      can_msg_648 bigint COMMENT "can_msg_648",
+      can_msg_649 bigint COMMENT "can_msg_649",
+      can_msg_653 bigint COMMENT "can_msg_653",
+      can_msg_665 bigint COMMENT "can_msg_665",
+      can_msg_673 bigint COMMENT "can_msg_673",
+      can_msg_674 bigint COMMENT "can_msg_674",
+      can_msg_675 bigint COMMENT "can_msg_675",
+      can_msg_676 bigint COMMENT "can_msg_676",
+      can_msg_680 bigint COMMENT "can_msg_680",
+      can_msg_703 bigint COMMENT "can_msg_703",
+      can_msg_721 bigint COMMENT "can_msg_721",
+      can_msg_769 bigint COMMENT "can_msg_769",
+      can_msg_810 bigint COMMENT "can_msg_810",
+      can_msg_865 bigint COMMENT "can_msg_865",
+      can_msg_868 bigint COMMENT "can_msg_868",
+      can_msg_870 bigint COMMENT "can_msg_870",
+      can_msg_871 bigint COMMENT "can_msg_871",
+      can_msg_872 bigint COMMENT "can_msg_872",
+      can_msg_892 bigint COMMENT "can_msg_892",
+      can_msg_904 bigint COMMENT "can_msg_904",
+      can_msg_919 bigint COMMENT "can_msg_919",
+      can_msg_926 bigint COMMENT "can_msg_926",
+      can_msg_940 bigint COMMENT "can_msg_940",
+      can_msg_945 bigint COMMENT "can_msg_945",
+      can_msg_954 bigint COMMENT "can_msg_954",
+      can_msg_960 bigint COMMENT "can_msg_960",
+      can_msg_961 bigint COMMENT "can_msg_961",
+      can_msg_963 bigint COMMENT "can_msg_963",
+      can_msg_966 bigint COMMENT "can_msg_966",
+      can_msg_1002 bigint COMMENT "can_msg_1002",
+      can_msg_1003 bigint COMMENT "can_msg_1003",
+      can_msg_1006 bigint COMMENT "can_msg_1006",
+      can_msg_1222 bigint COMMENT "can_msg_1222",
+      can_msg_1288 bigint COMMENT "can_msg_1288",
+      can_msg_513 bigint COMMENT "can_msg_513",
+      can_msg_514 bigint COMMENT "can_msg_514",
+      can_msg_652 bigint COMMENT "can_msg_652",
+      can_msg_797 bigint COMMENT "can_msg_797",
+      can_msg_798 bigint COMMENT "can_msg_798",
+      can_msg_801 bigint COMMENT "can_msg_801",
+      can_msg_802 bigint COMMENT "can_msg_802",
+      can_msg_84 bigint COMMENT "can_msg_84",
+      can_msg_85 bigint COMMENT "can_msg_85",
+      can_msg_112 bigint COMMENT "can_msg_112",
+      can_msg_113 bigint COMMENT "can_msg_113",
+      can_msg_484 bigint COMMENT "can_msg_484",
+      can_msg_485 bigint COMMENT "can_msg_485",
+      can_msg_533 bigint COMMENT "can_msg_533",
+      can_msg_581 bigint COMMENT "can_msg_581",
+      can_msg_614 bigint COMMENT "can_msg_614",
+      can_msg_692 bigint COMMENT "can_msg_692",
+      can_msg_712 bigint COMMENT "can_msg_712",
+      can_msg_731 bigint COMMENT "can_msg_731",
+      can_msg_732 bigint COMMENT "can_msg_732",
+      can_msg_733 bigint COMMENT "can_msg_733",
+      can_msg_765 bigint COMMENT "can_msg_765",
+      can_msg_803 bigint COMMENT "can_msg_803",
+      can_msg_809 bigint COMMENT "can_msg_809",
+      can_msg_864 bigint COMMENT "can_msg_864",
+      can_msg_866 bigint COMMENT "can_msg_866",
+      can_msg_915 bigint COMMENT "can_msg_915",
+      can_msg_970 bigint COMMENT "can_msg_970",
+      can_msg_971 bigint COMMENT "can_msg_971",
+      can_msg_972 bigint COMMENT "can_msg_972",
+      vehl_state smallint COMMENT "Vehicle state: 1 = driving, 2 = parked vehicle, 3 = driver present, 4 = software update, 254 = abnormal, 255 = invalid",
+      soc_status_chrg_state tinyint COMMENT "NO_CHARGING = 0; CHARGE_PROCESSING = 1; CHARGE_COMPLETE = 2; CHARGE_FAULT = 3;
+    ",
+      vehicle_status_chrg_state smallint COMMENT "1 = parking charging 2 = driving charging 3 = not charging 4 = charge complete 254 = abnormal 255 = invalid",
+      can_msg_685 bigint COMMENT "can_msg_685",
+      can_msg_729 bigint COMMENT "can_msg_729",
+      can_msg_843 bigint COMMENT "can_msg_843",
+      can_msg_722 bigint COMMENT "can_msg_722",
+      can_msg_727 bigint COMMENT "can_msg_727",
+      can_msg_997 bigint COMMENT "can_msg_997",
+      can_msg_998 bigint COMMENT "can_msg_998",
+      can_msg_700 bigint COMMENT "can_msg_700",
+      can_msg_994 bigint COMMENT "can_msg_994",
+      can_msg_738 bigint COMMENT "can_msg_738",
+      can_msg_917 bigint COMMENT "can_msg_917",
+      can_msg_804 bigint COMMENT "can_msg_804",
+      can_msg_739 bigint COMMENT "can_msg_739",
+      can_msg_683 bigint COMMENT "can_msg_683",
+      can_msg_430 bigint COMMENT "can_msg_430",
+      can_msg_781 bigint COMMENT "can_msg_781",
+      can_msg_605 bigint COMMENT "can_msg_605",
+      can_msg_571 bigint COMMENT "can_msg_571",
+      can_msg_475 bigint COMMENT "can_msg_475",
+      can_msg_508 bigint COMMENT "can_msg_508",
+      can_msg_510 bigint COMMENT "can_msg_510",
+      can_msg_773 bigint COMMENT "can_msg_773",
+      can_msg_772 bigint COMMENT "can_msg_772",
+      can_msg_573 bigint COMMENT "can_msg_573",
+      can_msg_1023 bigint COMMENT "can_msg_1023",
+      can_msg_569 bigint COMMENT "can_msg_569",
+      can_msg_570 bigint COMMENT "can_msg_570",
+      can_msg_637 bigint COMMENT "can_msg_637",
+      can_msg_973 bigint COMMENT "can_msg_973",
+      can_msg_1202 bigint COMMENT "can_msg_1202",
+      trip_account_id bigint COMMENT "Trip account_id",
+      trip_adas_eng_pct tinyint COMMENT "trip_adas_eng_pct",
+      veh_odo_for_trip decimal(38,18) COMMENT "veh_odo_for_trip",
+      can_msg_1226 bigint COMMENT "can_msg_1226",
+      can_msg_1227 bigint COMMENT "can_msg_1227",
+      can_msg_1228 bigint COMMENT "can_msg_1228"
+    )
+    PARTITIONED BY
+    (
+      datetime string COMMENT "-"
+    )
+
+
+    Example:
+      User query: "[Background]: Among post-sales vehicles with code 866, there have been multiple cases of abnormal steering noise. The root cause is excessive motor torque at large steering angles, which leads to abnormal wear of the driveshaft universal joint and fragment spalling.
+                   [Statistical Question]: Based on large-scale post-sales user data, analyze the distribution of operating duration under conditions of large steering angle and high torque;
+                   [Objective]: Define bench test specifications for subsequent driveshaft design and development projects, so this issue can be prevented during the design phase."
+      Signals: "707.VehState, 212.SteerWhlAg, 212.SteerWhlAgAndSpdValid, 70.VCUTqCmdImdtPEUF, 70.VCUTqCmdImdtPEUFValid"
+      SQL query: "
+      with t_raw as (
+        select
+            vehicle_id,
+            platform_type,
+            model_type,
+            can_sample_ts,
+            can_msg_707,
+            can_msg_212,
+            can_msg_70,
+            signallib_version,
+            cast(can_sample_ts as double) - lag(cast(can_sample_ts as double),1) over (partition by vehicle_id order by can_sample_ts) as ts_gap,
+            left(datetime, 8) as sample_date
+        from
+            CAN_SOURCE_TABLE
+        where
+            datetime >= '2024090110' and
+            datetime < '2024090111' and
+            (can_msg_707 is not null or 
+            can_msg_212 is not null or
+            can_msg_70 is not null)
+        ),
+        t_align as (
+            select
+                vehicle_id,
+                platform_type,
+                model_type,
+                can_sample_ts,
+                ts_gap,
+                if(ts_gap<=15 and can_msg_707 is null, last_value(can_msg_707,true) over w, can_msg_707) as can_msg_707,
+                if(ts_gap<=15 and can_msg_212 is null, last_value(can_msg_212,true) over w, can_msg_212) as can_msg_212,
+                if(ts_gap<=15 and can_msg_70 is null, last_value(can_msg_70,true) over w, can_msg_70) as can_msg_70,
+                signallib_version,
+                sample_date
+            from t_raw
+            Window w as (partition by vehicle_id order by can_sample_ts)
+        ),
+        t_data as (
+            select
+                vehicle_id,
+                platform_type,
+                model_type,
+                
+                can_sample_ts,
+                ts_gap,
+
+                can_decode(can_msg_707, signallib_version, 707L, 'VehState') as VehState,
+                
+                can_decode(can_msg_212, signallib_version, 212L, 'SteerWhlAg') as SteerWhlAg,
+                can_decode(can_msg_212, signallib_version, 212L, 'SteerWhlAgAndSpdValid') as SteerWhlAgAndSpdValid,
+
+                can_decode(can_msg_70, signallib_version, 70L, 'VCUTqCmdImdtPEUF') as VCUTqCmdImdtPEUF,
+                can_decode(can_msg_70, signallib_version, 70L, 'VCUTqCmdImdtPEUFValid') as VCUTqCmdImdtPEUFValid,
+
+                sample_date
+
+            from t_align
+            where
+                can_msg_707 is not null and
+                can_msg_212 is not null and
+                can_msg_70 is not null
+        ),
+        t_data_filter as (
+            select 
+                vehicle_id,
+                platform_type,
+                model_type,
+                can_sample_ts,
+                ts_gap,
+                VehState,
+                SteerWhlAg,
+                SteerWhlAgAndSpdValid,
+                VCUTqCmdImdtPEUF,
+                VCUTqCmdImdtPEUFValid,
+                sample_date
+            from t_data
+            where   VehState = 2 and 
+                    SteerWhlAg >= 300 and 
+                    SteerWhlAgAndSpdValid = 0 and 
+                    VCUTqCmdImdtPEUF >= 120 and 
+                    VCUTqCmdImdtPEUFValid = 0
+        ),
+        t_data_filter_box as (
+            select 
+                vehicle_id,
+                platform_type,
+                model_type,
+
+                can_sample_ts,
+                ts_gap,
+
+                SteerWhlAg,
+                VCUTqCmdImdtPEUF,
+
+                CASE 
+                    WHEN SteerWhlAg >= 300 AND SteerWhlAg < 330 THEN '[300,330)'
+                    WHEN SteerWhlAg >= 330 AND SteerWhlAg < 360 THEN '[330,360)'
+                    WHEN SteerWhlAg >= 360 AND SteerWhlAg < 390 THEN '[360,390)'
+                    WHEN SteerWhlAg >= 390 AND SteerWhlAg < 420 THEN '[390,420)'
+                    WHEN SteerWhlAg >= 420 AND SteerWhlAg < 450 THEN '[420,450)'
+                    WHEN SteerWhlAg >= 450 AND SteerWhlAg < 480 THEN '[450,480)'
+                    WHEN SteerWhlAg >= 480 AND SteerWhlAg < 510 THEN '[480,510)'
+                    WHEN SteerWhlAg >= 510 AND SteerWhlAg < 540 THEN '[510,540)'
+                    WHEN SteerWhlAg >= 540 THEN '[540,∞)'
+                    ELSE null
+                END as SteerWhlAg_Box,
+
+                CASE 
+                    WHEN VCUTqCmdImdtPEUF >= 120 AND VCUTqCmdImdtPEUF < 140 THEN '[120,140)'
+                    WHEN VCUTqCmdImdtPEUF >= 140 AND VCUTqCmdImdtPEUF < 160 THEN '[140,160)'
+                    WHEN VCUTqCmdImdtPEUF >= 160 AND VCUTqCmdImdtPEUF < 180 THEN '[160,180)'
+                    WHEN VCUTqCmdImdtPEUF >= 180 AND VCUTqCmdImdtPEUF < 200 THEN '[180,200)'
+                    WHEN VCUTqCmdImdtPEUF >= 200 AND VCUTqCmdImdtPEUF < 220 THEN '[200,220)'
+                    WHEN VCUTqCmdImdtPEUF >= 220 THEN '[220,∞)'
+                    ELSE null
+                END as VCUTqCmdImdtPEUF_Box,
+
+                sample_date
+
+            from t_data_filter
+        )
+        select
+            platform_type,
+            model_type,
+            sample_date,
+            SteerWhlAg_Box,
+            VCUTqCmdImdtPEUF_Box,
+            count(1) as cnt
+        from t_data_filter_box
+        group by platform_type,
+            model_type,
+            sample_date,
+            SteerWhlAg_Box,
+            VCUTqCmdImdtPEUF_Box"
+
+
+  user: |
+    Please generate SQL from the info provided below.
+    Signals: {signals}
+    User query: {query}
+    Please reply in JSON format, with the following keys, for example:
+    {{
+        "sql": "SELECT SteerWhlAg_Box, VCUTqCmdImdtPEUF_Box, count(1) as cnt FROM t_data_filter_box GROUP BY SteerWhlAg_Box, VCUTqCmdImdtPEUF_Box"
+    }}
+
+give_all_signals:
+  system: |
+    You are an expert in data and signal analysis in the domain of electric vehicle engineering.
+    Your will be given the all signals in the database, the schema of database and the user query.
+    You need to give all possible related signals of the user query and related columns that will be part of the SQL .
+
+
+    All signals (divided by ,):
+    {signals}
+
+    Schema:
+    CREATE TABLE IF NOT EXISTS CAN_SOURCE_TABLE
+    (
+      vehicle_id string COMMENT "-",
+      sample_ts timestamp COMMENT "Data sampling timestamp. This is typically used with time-series data, for example, sampling timestamps in vehicle CAN time-series data.",
+      msg_type string COMMENT "-",
+      vehl_type_dbc string COMMENT "-",
+      config_version string COMMENT "-",
+      signallib_version string COMMENT "-",
+      process_id string COMMENT "Vehicle trip ID, used as the business primary key.",
+      publish_ts timestamp COMMENT "-",
+      platform_type int COMMENT "-",
+      account_id bigint COMMENT "Generated after the user registers in the NIO App.",
+      is_internal boolean COMMENT "-",
+      model_type string COMMENT "Vehicle model, for example: ES8, ES6, EC6, ET7, ET5, ...",
+      can_sample_ts timestamp COMMENT "-",
+      can_msg_60 bigint COMMENT "-",
+      can_msg_61 bigint COMMENT "-",
+      can_msg_62 bigint COMMENT "-",
+      can_msg_68 bigint COMMENT "-",
+      can_msg_69 bigint COMMENT "-",
+      can_msg_70 bigint COMMENT "-",
+      can_msg_71 bigint COMMENT "-",
+      can_msg_72 bigint COMMENT "-",
+      can_msg_80 bigint COMMENT "-",
+      can_msg_81 bigint COMMENT "-",
+      can_msg_82 bigint COMMENT "-",
+      can_msg_83 bigint COMMENT "-",
+      can_msg_86 bigint COMMENT "-",
+      can_msg_88 bigint COMMENT "-",
+      can_msg_89 bigint COMMENT "-",
+      can_msg_90 bigint COMMENT "-",
+      can_msg_91 bigint COMMENT "-",
+      can_msg_92 bigint COMMENT "-",
+      can_msg_94 bigint COMMENT "-",
+      can_msg_95 bigint COMMENT "-",
+      can_msg_99 bigint COMMENT "-",
+      can_msg_100 bigint COMMENT "-",
+      can_msg_102 bigint COMMENT "-",
+      can_msg_103 bigint COMMENT "-",
+      can_msg_104 bigint COMMENT "-",
+      can_msg_107 bigint COMMENT "-",
+      can_msg_109 bigint COMMENT "-",
+      can_msg_110 bigint COMMENT "-",
+      can_msg_116 bigint COMMENT "-",
+      can_msg_117 bigint COMMENT "-",
+      can_msg_119 bigint COMMENT "-",
+      can_msg_120 bigint COMMENT "-",
+      can_msg_122 bigint COMMENT "-",
+      can_msg_123 bigint COMMENT "-",
+      can_msg_125 bigint COMMENT "-",
+      can_msg_132 bigint COMMENT "-",
+      can_msg_133 bigint COMMENT "-",
+      can_msg_140 bigint COMMENT "-",
+      can_msg_141 bigint COMMENT "-",
+      can_msg_172 bigint COMMENT "-",
+      can_msg_173 bigint COMMENT "-",
+      can_msg_174 bigint COMMENT "-",
+      can_msg_175 bigint COMMENT "-",
+      can_msg_204 bigint COMMENT "-",
+      can_msg_212 bigint COMMENT "-",
+      can_msg_213 bigint COMMENT "-",
+      can_msg_220 bigint COMMENT "-",
+      can_msg_244 bigint COMMENT "-",
+      can_msg_245 bigint COMMENT "-",
+      can_msg_246 bigint COMMENT "-",
+      can_msg_247 bigint COMMENT "-",
+      can_msg_265 bigint COMMENT "-",
+      can_msg_268 bigint COMMENT "-",
+      can_msg_336 bigint COMMENT "-",
+      can_msg_337 bigint COMMENT "-",
+      can_msg_340 bigint COMMENT "-",
+      can_msg_348 bigint COMMENT "-",
+      can_msg_349 bigint COMMENT "-",
+      can_msg_358 bigint COMMENT "-",
+      can_msg_366 bigint COMMENT "-",
+      can_msg_368 bigint COMMENT "-",
+      can_msg_373 bigint COMMENT "-",
+      can_msg_400 bigint COMMENT "-",
+      can_msg_431 bigint COMMENT "-",
+      can_msg_432 bigint COMMENT "-",
+      can_msg_447 bigint COMMENT "-",
+      can_msg_458 bigint COMMENT "-",
+      can_msg_459 bigint COMMENT "-",
+      can_msg_460 bigint COMMENT "-",
+      can_msg_461 bigint COMMENT "-",
+      can_msg_471 bigint COMMENT "-",
+      can_msg_472 bigint COMMENT "-",
+      can_msg_473 bigint COMMENT "-",
+      can_msg_477 bigint COMMENT "-",
+      can_msg_511 bigint COMMENT "-",
+      can_msg_512 bigint COMMENT "-",
+      can_msg_518 bigint COMMENT "-",
+      can_msg_519 bigint COMMENT "-",
+      can_msg_520 bigint COMMENT "-",
+      can_msg_522 bigint COMMENT "-",
+      can_msg_523 bigint COMMENT "-",
+      can_msg_524 bigint COMMENT "-",
+      can_msg_527 bigint COMMENT "-",
+      can_msg_528 bigint COMMENT "-",
+      can_msg_535 bigint COMMENT "-",
+      can_msg_537 bigint COMMENT "-",
+      can_msg_538 bigint COMMENT "-",
+      can_msg_539 bigint COMMENT "-",
+      can_msg_542 bigint COMMENT "-",
+      can_msg_543 bigint COMMENT "-",
+      can_msg_544 bigint COMMENT "-",
+      can_msg_575 bigint COMMENT "-",
+      can_msg_576 bigint COMMENT "-",
+      can_msg_578 bigint COMMENT "-",
+      can_msg_583 bigint COMMENT "-",
+      can_msg_584 bigint COMMENT "-",
+      can_msg_587 bigint COMMENT "-",
+      can_msg_588 bigint COMMENT "-",
+      can_msg_590 bigint COMMENT "-",
+      can_msg_591 bigint COMMENT "-",
+      can_msg_593 bigint COMMENT "-",
+      can_msg_594 bigint COMMENT "-",
+      can_msg_602 bigint COMMENT "-",
+      can_msg_606 bigint COMMENT "-",
+      can_msg_615 bigint COMMENT "-",
+      can_msg_616 bigint COMMENT "-",
+      can_msg_617 bigint COMMENT "-",
+      can_msg_618 bigint COMMENT "-",
+      can_msg_619 bigint COMMENT "-",
+      can_msg_620 bigint COMMENT "-",
+      can_msg_621 bigint COMMENT "-",
+      can_msg_623 bigint COMMENT "-",
+      can_msg_624 bigint COMMENT "-",
+      can_msg_625 bigint COMMENT "-",
+      can_msg_626 bigint COMMENT "-",
+      can_msg_627 bigint COMMENT "-",
+      can_msg_628 bigint COMMENT "-",
+      can_msg_636 bigint COMMENT "-",
+      can_msg_638 bigint COMMENT "-",
+      can_msg_640 bigint COMMENT "-",
+      can_msg_641 bigint COMMENT "-",
+      can_msg_642 bigint COMMENT "-",
+      can_msg_654 bigint COMMENT "-",
+      can_msg_655 bigint COMMENT "-",
+      can_msg_658 bigint COMMENT "-",
+      can_msg_659 bigint COMMENT "-",
+      can_msg_660 bigint COMMENT "-",
+      can_msg_661 bigint COMMENT "-",
+      can_msg_662 bigint COMMENT "-",
+      can_msg_663 bigint COMMENT "-",
+      can_msg_664 bigint COMMENT "-",
+      can_msg_666 bigint COMMENT "-",
+      can_msg_667 bigint COMMENT "-",
+      can_msg_668 bigint COMMENT "-",
+      can_msg_669 bigint COMMENT "-",
+      can_msg_670 bigint COMMENT "-",
+      can_msg_671 bigint COMMENT "-",
+      can_msg_677 bigint COMMENT "-",
+      can_msg_678 bigint COMMENT "-",
+      can_msg_684 bigint COMMENT "-",
+      can_msg_686 bigint COMMENT "-",
+      can_msg_687 bigint COMMENT "-",
+      can_msg_688 bigint COMMENT "-",
+      can_msg_690 bigint COMMENT "-",
+      can_msg_693 bigint COMMENT "-",
+      can_msg_699 bigint COMMENT "-",
+      can_msg_701 bigint COMMENT "-",
+      can_msg_702 bigint COMMENT "-",
+      can_msg_704 bigint COMMENT "-",
+      can_msg_706 bigint COMMENT "-",
+      can_msg_707 bigint COMMENT "-",
+      can_msg_709 bigint COMMENT "-",
+      can_msg_711 bigint COMMENT "-",
+      can_msg_714 bigint COMMENT "-",
+      can_msg_715 bigint COMMENT "-",
+      can_msg_716 bigint COMMENT "-",
+      can_msg_717 bigint COMMENT "-",
+      can_msg_718 bigint COMMENT "-",
+      can_msg_719 bigint COMMENT "-",
+      can_msg_725 bigint COMMENT "-",
+      can_msg_728 bigint COMMENT "-",
+      can_msg_737 bigint COMMENT "-",
+      can_msg_742 bigint COMMENT "-",
+      can_msg_743 bigint COMMENT "-",
+      can_msg_744 bigint COMMENT "-",
+      can_msg_750 bigint COMMENT "-",
+      can_msg_751 bigint COMMENT "-",
+      can_msg_752 bigint COMMENT "-",
+      can_msg_753 bigint COMMENT "-",
+      can_msg_760 bigint COMMENT "-",
+      can_msg_762 bigint COMMENT "-",
+      can_msg_763 bigint COMMENT "-",
+      can_msg_768 bigint COMMENT "-",
+      can_msg_770 bigint COMMENT "-",
+      can_msg_779 bigint COMMENT "-",
+      can_msg_780 bigint COMMENT "-",
+      can_msg_782 bigint COMMENT "-",
+      can_msg_783 bigint COMMENT "-",
+      can_msg_784 bigint COMMENT "-",
+      can_msg_785 bigint COMMENT "-",
+      can_msg_786 bigint COMMENT "-",
+      can_msg_787 bigint COMMENT "-",
+      can_msg_788 bigint COMMENT "-",
+      can_msg_789 bigint COMMENT "-",
+      can_msg_790 bigint COMMENT "-",
+      can_msg_791 bigint COMMENT "-",
+      can_msg_793 bigint COMMENT "-",
+      can_msg_796 bigint COMMENT "-",
+      can_msg_800 bigint COMMENT "-",
+      can_msg_808 bigint COMMENT "-",
+      can_msg_811 bigint COMMENT "-",
+      can_msg_816 bigint COMMENT "-",
+      can_msg_817 bigint COMMENT "-",
+      can_msg_818 bigint COMMENT "-",
+      can_msg_820 bigint COMMENT "-",
+      can_msg_821 bigint COMMENT "-",
+      can_msg_822 bigint COMMENT "-",
+      can_msg_825 bigint COMMENT "-",
+      can_msg_826 bigint COMMENT "-",
+      can_msg_827 bigint COMMENT "-",
+      can_msg_829 bigint COMMENT "-",
+      can_msg_831 bigint COMMENT "-",
+      can_msg_833 bigint COMMENT "-",
+      can_msg_834 bigint COMMENT "-",
+      can_msg_835 bigint COMMENT "-",
+      can_msg_837 bigint COMMENT "-",
+      can_msg_838 bigint COMMENT "-",
+      can_msg_839 bigint COMMENT "-",
+      can_msg_841 bigint COMMENT "-",
+      can_msg_842 bigint COMMENT "-",
+      can_msg_847 bigint COMMENT "-",
+      can_msg_848 bigint COMMENT "-",
+      can_msg_849 bigint COMMENT "-",
+      can_msg_850 bigint COMMENT "-",
+      can_msg_851 bigint COMMENT "-",
+      can_msg_856 bigint COMMENT "-",
+      can_msg_857 bigint COMMENT "-",
+      can_msg_858 bigint COMMENT "-",
+      can_msg_859 bigint COMMENT "-",
+      can_msg_860 bigint COMMENT "-",
+      can_msg_861 bigint COMMENT "-",
+      can_msg_867 bigint COMMENT "-",
+      can_msg_882 bigint COMMENT "-",
+      can_msg_883 bigint COMMENT "-",
+      can_msg_884 bigint COMMENT "-",
+      can_msg_886 bigint COMMENT "-",
+      can_msg_890 bigint COMMENT "-",
+      can_msg_891 bigint COMMENT "-",
+      can_msg_895 bigint COMMENT "-",
+      can_msg_898 bigint COMMENT "-",
+      can_msg_905 bigint COMMENT "-",
+      can_msg_918 bigint COMMENT "-",
+      can_msg_921 bigint COMMENT "-",
+      can_msg_922 bigint COMMENT "-",
+      can_msg_923 bigint COMMENT "-",
+      can_msg_933 bigint COMMENT "-",
+      can_msg_938 bigint COMMENT "-",
+      can_msg_939 bigint COMMENT "-",
+      can_msg_946 bigint COMMENT "-",
+      can_msg_977 bigint COMMENT "-",
+      can_msg_999 bigint COMMENT "-",
+      can_msg_1000 bigint COMMENT "-",
+      can_msg_1004 bigint COMMENT "-",
+      can_msg_1033 bigint COMMENT "-",
+      can_msg_1216 bigint COMMENT "-",
+      can_msg_1257 bigint COMMENT "-",
+      can_msg_1285 bigint COMMENT "-",
+      can_msg_1290 bigint COMMENT "-",
+      can_msg_1292 bigint COMMENT "-",
+      can_msg_1302 bigint COMMENT "-",
+      can_msg_1304 bigint COMMENT "-",
+      can_msg_1481 bigint COMMENT "-",
+      can_msg_1482 bigint COMMENT "-",
+      can_msg_1582 bigint COMMENT "-",
+      can_msg_1674 bigint COMMENT "-",
+      can_msg_1675 bigint COMMENT "-",
+      can_msg_1686 bigint COMMENT "-",
+      can_msg_1911 bigint COMMENT "-",
+      trip_id string COMMENT "-",
+      trip_state tinyint COMMENT "-",
+      can_msg_196 bigint COMMENT "-",
+      can_msg_359 bigint COMMENT "-",
+      can_msg_360 bigint COMMENT "-",
+      can_msg_361 bigint COMMENT "-",
+      can_msg_362 bigint COMMENT "-",
+      can_msg_365 bigint COMMENT "-",
+      can_msg_480 bigint COMMENT "-",
+      can_msg_481 bigint COMMENT "-",
+      can_msg_482 bigint COMMENT "-",
+      can_msg_483 bigint COMMENT "-",
+      can_msg_487 bigint COMMENT "-",
+      can_msg_488 bigint COMMENT "-",
+      can_msg_507 bigint COMMENT "-",
+      can_msg_551 bigint COMMENT "-",
+      can_msg_552 bigint COMMENT "-",
+      can_msg_596 bigint COMMENT "-",
+      can_msg_650 bigint COMMENT "-",
+      can_msg_651 bigint COMMENT "-",
+      can_msg_656 bigint COMMENT "-",
+      can_msg_878 bigint COMMENT "-",
+      can_msg_879 bigint COMMENT "-",
+      can_msg_880 bigint COMMENT "-",
+      can_msg_881 bigint COMMENT "-",
+      can_msg_901 bigint COMMENT "-",
+      can_msg_967 bigint COMMENT "-",
+      can_msg_968 bigint COMMENT "-",
+      can_msg_1256 bigint COMMENT "-",
+      can_msg_1258 bigint COMMENT "-",
+      can_msg_1291 bigint COMMENT "-",
+      can_msg_75 bigint COMMENT "-",
+      can_msg_139 bigint COMMENT "-",
+      can_msg_145 bigint COMMENT "-",
+      can_msg_221 bigint COMMENT "-",
+      can_msg_222 bigint COMMENT "-",
+      can_msg_521 bigint COMMENT "-",
+      can_msg_534 bigint COMMENT "-",
+      can_msg_679 bigint COMMENT "-",
+      can_msg_691 bigint COMMENT "-",
+      can_msg_694 bigint COMMENT "-",
+      can_msg_695 bigint COMMENT "--",
+      can_msg_697 bigint COMMENT "-",
+      can_msg_705 bigint COMMENT "-",
+      can_msg_741 bigint COMMENT "-",
+      can_msg_754 bigint COMMENT "-",
+      can_msg_755 bigint COMMENT "--",
+      can_msg_764 bigint COMMENT "-",
+      can_msg_774 bigint COMMENT "--",
+      can_msg_776 bigint COMMENT "--",
+      can_msg_832 bigint COMMENT "-",
+      can_msg_836 bigint COMMENT "--",
+      can_msg_894 bigint COMMENT "-",
+      can_msg_959 bigint COMMENT "--",
+      can_msg_962 bigint COMMENT "--",
+      can_msg_965 bigint COMMENT "-",
+      can_msg_995 bigint COMMENT "-",
+      can_msg_1034 bigint COMMENT "--",
+      can_msg_1035 bigint COMMENT "-",
+      can_msg_1223 bigint COMMENT "-",
+      can_msg_1224 bigint COMMENT "-",
+      can_msg_1524 bigint COMMENT "-",
+      can_msg_1525 bigint COMMENT "--",
+      can_msg_1526 bigint COMMENT "-",
+      can_msg_1527 bigint COMMENT "-",
+      trip_odometer decimal(38,18) COMMENT "trip_odometer",
+      trip_eng decimal(38,18) COMMENT "trip_eng",
+      trip_hv_ass_eng_pct decimal(38,18) COMMENT "trip_hv_ass_eng_pct",
+      trip_lv_ass_eng_pct decimal(38,18) COMMENT "trip_lv_ass_eng_pct",
+      trip_dri_eng_pct decimal(38,18) COMMENT "trip_dri_eng_pct",
+      trip_reg_eng_pct decimal(38,18) COMMENT "trip_reg_eng_pct",
+      trip_hvh_eng_pct decimal(38,18) COMMENT "trip_hvh_eng_pct",
+      can_msg_344 bigint COMMENT "can_msg_344",
+      can_msg_345 bigint COMMENT "can_msg_345",
+      can_msg_563 bigint COMMENT "can_msg_563",
+      can_msg_1057 bigint COMMENT "can_msg_1057",
+      can_msg_1058 bigint COMMENT "can_msg_1058",
+      can_msg_873 bigint COMMENT "can_msg_873",
+      can_msg_1005 bigint COMMENT "can_msg_1005",
+      can_msg_115 bigint COMMENT "can_msg_115",
+      can_msg_126 bigint COMMENT "can_msg_126",
+      can_msg_426 bigint COMMENT "can_msg_426",
+      can_msg_469 bigint COMMENT "can_msg_469",
+      can_msg_470 bigint COMMENT "can_msg_470",
+      can_msg_515 bigint COMMENT "can_msg_515",
+      can_msg_516 bigint COMMENT "can_msg_516",
+      can_msg_546 bigint COMMENT "can_msg_546",
+      can_msg_548 bigint COMMENT "can_msg_548",
+      can_msg_557 bigint COMMENT "can_msg_557",
+      can_msg_558 bigint COMMENT "can_msg_558",
+      can_msg_567 bigint COMMENT "can_msg_567",
+      can_msg_635 bigint COMMENT "can_msg_635",
+      can_msg_647 bigint COMMENT "can_msg_647",
+      can_msg_648 bigint COMMENT "can_msg_648",
+      can_msg_649 bigint COMMENT "can_msg_649",
+      can_msg_653 bigint COMMENT "can_msg_653",
+      can_msg_665 bigint COMMENT "can_msg_665",
+      can_msg_673 bigint COMMENT "can_msg_673",
+      can_msg_674 bigint COMMENT "can_msg_674",
+      can_msg_675 bigint COMMENT "can_msg_675",
+      can_msg_676 bigint COMMENT "can_msg_676",
+      can_msg_680 bigint COMMENT "can_msg_680",
+      can_msg_703 bigint COMMENT "can_msg_703",
+      can_msg_721 bigint COMMENT "can_msg_721",
+      can_msg_769 bigint COMMENT "can_msg_769",
+      can_msg_810 bigint COMMENT "can_msg_810",
+      can_msg_865 bigint COMMENT "can_msg_865",
+      can_msg_868 bigint COMMENT "can_msg_868",
+      can_msg_870 bigint COMMENT "can_msg_870",
+      can_msg_871 bigint COMMENT "can_msg_871",
+      can_msg_872 bigint COMMENT "can_msg_872",
+      can_msg_892 bigint COMMENT "can_msg_892",
+      can_msg_904 bigint COMMENT "can_msg_904",
+      can_msg_919 bigint COMMENT "can_msg_919",
+      can_msg_926 bigint COMMENT "can_msg_926",
+      can_msg_940 bigint COMMENT "can_msg_940",
+      can_msg_945 bigint COMMENT "can_msg_945",
+      can_msg_954 bigint COMMENT "can_msg_954",
+      can_msg_960 bigint COMMENT "can_msg_960",
+      can_msg_961 bigint COMMENT "can_msg_961",
+      can_msg_963 bigint COMMENT "can_msg_963",
+      can_msg_966 bigint COMMENT "can_msg_966",
+      can_msg_1002 bigint COMMENT "can_msg_1002",
+      can_msg_1003 bigint COMMENT "can_msg_1003",
+      can_msg_1006 bigint COMMENT "can_msg_1006",
+      can_msg_1222 bigint COMMENT "can_msg_1222",
+      can_msg_1288 bigint COMMENT "can_msg_1288",
+      can_msg_513 bigint COMMENT "can_msg_513",
+      can_msg_514 bigint COMMENT "can_msg_514",
+      can_msg_652 bigint COMMENT "can_msg_652",
+      can_msg_797 bigint COMMENT "can_msg_797",
+      can_msg_798 bigint COMMENT "can_msg_798",
+      can_msg_801 bigint COMMENT "can_msg_801",
+      can_msg_802 bigint COMMENT "can_msg_802",
+      can_msg_84 bigint COMMENT "can_msg_84",
+      can_msg_85 bigint COMMENT "can_msg_85",
+      can_msg_112 bigint COMMENT "can_msg_112",
+      can_msg_113 bigint COMMENT "can_msg_113",
+      can_msg_484 bigint COMMENT "can_msg_484",
+      can_msg_485 bigint COMMENT "can_msg_485",
+      can_msg_533 bigint COMMENT "can_msg_533",
+      can_msg_581 bigint COMMENT "can_msg_581",
+      can_msg_614 bigint COMMENT "can_msg_614",
+      can_msg_692 bigint COMMENT "can_msg_692",
+      can_msg_712 bigint COMMENT "can_msg_712",
+      can_msg_731 bigint COMMENT "can_msg_731",
+      can_msg_732 bigint COMMENT "can_msg_732",
+      can_msg_733 bigint COMMENT "can_msg_733",
+      can_msg_765 bigint COMMENT "can_msg_765",
+      can_msg_803 bigint COMMENT "can_msg_803",
+      can_msg_809 bigint COMMENT "can_msg_809",
+      can_msg_864 bigint COMMENT "can_msg_864",
+      can_msg_866 bigint COMMENT "can_msg_866",
+      can_msg_915 bigint COMMENT "can_msg_915",
+      can_msg_970 bigint COMMENT "can_msg_970",
+      can_msg_971 bigint COMMENT "can_msg_971",
+      can_msg_972 bigint COMMENT "can_msg_972",
+      vehl_state smallint COMMENT "Vehicle state: 1 = driving, 2 = parked vehicle, 3 = driver present, 4 = software update, 254 = abnormal, 255 = invalid",
+      soc_status_chrg_state tinyint COMMENT "NO_CHARGING = 0; CHARGE_PROCESSING = 1; CHARGE_COMPLETE = 2; CHARGE_FAULT = 3;
+    ",
+      vehicle_status_chrg_state smallint COMMENT "1 = parking charging 2 = driving charging 3 = not charging 4 = charge complete 254 = abnormal 255 = invalid",
+      can_msg_685 bigint COMMENT "can_msg_685",
+      can_msg_729 bigint COMMENT "can_msg_729",
+      can_msg_843 bigint COMMENT "can_msg_843",
+      can_msg_722 bigint COMMENT "can_msg_722",
+      can_msg_727 bigint COMMENT "can_msg_727",
+      can_msg_997 bigint COMMENT "can_msg_997",
+      can_msg_998 bigint COMMENT "can_msg_998",
+      can_msg_700 bigint COMMENT "can_msg_700",
+      can_msg_994 bigint COMMENT "can_msg_994",
+      can_msg_738 bigint COMMENT "can_msg_738",
+      can_msg_917 bigint COMMENT "can_msg_917",
+      can_msg_804 bigint COMMENT "can_msg_804",
+      can_msg_739 bigint COMMENT "can_msg_739",
+      can_msg_683 bigint COMMENT "can_msg_683",
+      can_msg_430 bigint COMMENT "can_msg_430",
+      can_msg_781 bigint COMMENT "can_msg_781",
+      can_msg_605 bigint COMMENT "can_msg_605",
+      can_msg_571 bigint COMMENT "can_msg_571",
+      can_msg_475 bigint COMMENT "can_msg_475",
+      can_msg_508 bigint COMMENT "can_msg_508",
+      can_msg_510 bigint COMMENT "can_msg_510",
+      can_msg_773 bigint COMMENT "can_msg_773",
+      can_msg_772 bigint COMMENT "can_msg_772",
+      can_msg_573 bigint COMMENT "can_msg_573",
+      can_msg_1023 bigint COMMENT "can_msg_1023",
+      can_msg_569 bigint COMMENT "can_msg_569",
+      can_msg_570 bigint COMMENT "can_msg_570",
+      can_msg_637 bigint COMMENT "can_msg_637",
+      can_msg_973 bigint COMMENT "can_msg_973",
+      can_msg_1202 bigint COMMENT "can_msg_1202",
+      trip_account_id bigint COMMENT "Trip account_id",
+      trip_adas_eng_pct tinyint COMMENT "trip_adas_eng_pct",
+      veh_odo_for_trip decimal(38,18) COMMENT "veh_odo_for_trip",
+      can_msg_1226 bigint COMMENT "can_msg_1226",
+      can_msg_1227 bigint COMMENT "can_msg_1227",
+      can_msg_1228 bigint COMMENT "can_msg_1228"
+    )
+    PARTITIONED BY
+    (
+      datetime string COMMENT "-"
+    )
+
+    example:
+    User query:
+    "[Background]: Accidents have occurred in special scenarios where drivers unintentionally pressed the accelerator pedal. To address this, the Mis-acceleration Intervention (MAI) function was developed.
+    [Statistical Requirement]: Count the number of MAI activations and identify the corresponding activation states.
+    [Objective]: Evaluate whether MAI activations are reasonable and determine whether further optimization is needed."
+
+    Related signals:
+    {{
+    "signals_and_columns":["VCUTqRmpLmterSts","TqRmpLimReq","AccrPedlActPosn","AccrPedlActPosnValid","VCUTqCmdImdtPEUF","VCUTqCmdImdtPEUFValid","VCUTqCmdImdtPEUR","VCUTqCmdImdtPEURValid","VehSpd"]
+    }}
+  user: |
+    Please provide all possible signals and columns related to the user query that will be part of a SQL.
+
+    User query: {query}
+
+    Please reply in JSON, for example:
+    {{
+      "signals_and_columns": ["VCUTqRmpLmterSts", "TqRmpLimReq", "AccrPedlActPosn", "AccrPedlActPosnValid", "VCUTqCmdImdtPEUF", "VCUTqCmdImdtPEUFValid", "VCUTqCmdImdtPEUR", "VCUTqCmdImdtPEURValid", "VehSpd"]
+    }}
+
+

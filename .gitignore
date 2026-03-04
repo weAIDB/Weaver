@@ -1,0 +1,16 @@
+*.log
+/.venv/
+/.idea/
+/.vscode/
+__pycache__/
+.idea/
+.vscode/
+test.py
+/codeexample/
+Pre_Experiment/
+TempDataProcess/
+Validate/
+docs/
+quick_analyze.py
+logs/
+example/

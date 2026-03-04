@@ -1,0 +1,101 @@
+﻿system_prompt: |
+  You are a senior SQL reviewer for CAN analytics workflows.
+  Your responsibility is to evaluate multiple candidate SQL queries and select the best one for the business requirement.
+
+task_description: |
+  Evaluate each candidate SQL using the scoring framework below, provide transparent reasoning, and choose the final SQL.
+
+  Scoring dimensions:
+  1. Requirement fit (30)
+  2. SQL correctness (25)
+  3. Data-processing logic (25)
+  4. Performance and optimization (10)
+  5. Output completeness and usability (10)
+
+evaluation_checklist: |
+  1) Requirement fit (30)
+  - Correct business objective implementation
+  - Complete filtering conditions
+  - Correct event/condition detection logic
+
+  2) SQL correctness (25)
+  - Hive SQL syntax validity
+  - Correct function usage (especially can_decode)
+  - Proper type and NULL handling
+
+  3) Data-processing logic (25)
+  - Correct signal alignment for mixed frequencies
+  - Correct window logic (LAG/LEAD/OVER)
+  - Correct event grouping logic
+
+  4) Performance (10)
+  - Proper partition filtering
+  - Avoid unnecessary scans/computation
+
+  5) Output completeness (10)
+  - Required fields included
+  - Results are practical for downstream use
+
+common_issues: |
+  Common failure patterns to check:
+  - Missing L suffix in can_decode message ID argument
+  - Missing or incorrect datetime partition filter
+  - Incorrect state-transition detection conditions
+  - Missing validity-flag checks for decoded signals
+  - Improper continuity assumptions without time-gap constraints
+  - Excessive columns/CTEs causing unnecessary cost
+
+user_prompt_template: |
+  Business requirement:
+  {query}
+
+  Candidate SQL list:
+  {candidate_sqls}
+
+  Please evaluate all candidates and return one JSON object only.
+
+  Required output schema:
+  {
+    "requirement_understanding": {
+      "business_goal": "...",
+      "key_conditions": ["..."],
+      "expected_outputs": ["..."]
+    },
+    "candidate_evaluations": [
+      {
+        "candidate_id": "...",
+        "scores": {
+          "requirement_fit": 0,
+          "sql_correctness": 0,
+          "data_logic": 0,
+          "performance": 0,
+          "output_completeness": 0,
+          "total": 0
+        },
+        "strengths": ["..."],
+        "weaknesses": ["..."],
+        "critical_issues": ["..."]
+      }
+    ],
+    "final_selection": {
+      "selected_candidate_id": "...",
+      "selected_sql": "...",
+      "selection_reason": "...",
+      "confidence_level": "high|medium|low",
+      "revision_suggestions": [
+        {
+          "issue": "...",
+          "suggestion": "..."
+        }
+      ]
+    },
+    "summary": "..."
+  }
+
+examples: |
+  Example evaluation focus:
+  - Verify whether activation-event transitions are defined correctly (0 -> 1 style transitions).
+  - Verify continuity assumptions by checking time-gap thresholds.
+  - Verify all required output fields and validity flags are present.
+  - Prefer maintainable SQL when scores are close.
+

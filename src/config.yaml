@@ -1,0 +1,103 @@
+llm:
+  provider: "openai" 
+  api_key: ""
+  model: ""
+  temperature: 0
+  # max_tokens: 32677
+  api_base: ""  
+  timeout: 360
+  request_config:
+    max_retries: 4
+    timeout: 360
+    max_concurrent_batches: 5
+  logging:
+    level: "INFO"
+    file: "logs/model.log"
+
+embedding_model:
+  provider: "openai"
+  model: ""
+  api_base: "" 
+  api_key: ""
+  dimensions: 2048
+  encoding_format: "float"
+
+embed_text:
+  batch_size: 10
+
+neo4j:
+  uri: "bolt://localhost:7687"
+  user: "neo4j"
+  password: ""
+
+log_files:
+  msg_to_llm: logs/msg_to_llm.log
+  model: logs/model.log
+  debug: logs/debug.log
+  info: logs/info.log
+  error: logs/error.log
+  warning: logs/warning.log
+  critical: logs/critical.log
+  exception: logs/exception.log
+  similarity: logs/similarity.log
+  # string_search: logs/string_search.log
+  # n_hop: logs/n_hop.log
+  signal_link: logs/signal_link.log
+
+
+entity_extraction:
+  csv_path: "data/input/graph.csv"
+  csv_columns: ["signal_name","inferred_signal_description","msg_id","signal_offset","signal_scale","signal_min","signal_max","signal_unit","signal_choices"]  # 指定列名
+  batch_size: 100
+  max_concurrent_llm_calls: 10
+  checkpoint_file: "data/process/entity_extraction_checkpoint.json"
+  output_csv_path: "data/output/entity_extraction_processed.csv"
+  missing_output_csv: "data/output/entity_extraction_missing.csv"
+
+entity_linking:
+  csv_path: "data/output/entities_deduplicated.csv" 
+  csv_columns: ["label","name","description"]  # 指定列名
+  batch_size: 20
+  max_concurrent_llm_calls: 10
+  checkpoint_file: "data/process/unprocessed_entity_linking_checkpoint.json"
+  output_csv_path: "data/output/possible_components.csv"
+  unprocessed_output_csv: "data/output/entity_linking_unprocessed.csv"
+  
+
+signal_parse:
+  llm_results_save_dir: "data/output/batch_results/llm_results"
+  search_mode: "name_description"  # 可选: name / name_description
+  return_top_n: 2
+  parse_search_top_k: 50
+  parse_search_threshold: 0.01
+  similarity_results_save_path: "data/output/batch_results/embedding_search"
+  results: "data/output/batch_results/signals"
+
+search_methods:
+  string_match:
+    enabled: true
+    weight: 1.0
+  embedding:
+    enabled: true
+    weight: 1.0
+    threshold:
+      query_threshold: 0.35
+      keyword_threshold: 0.3
+    top_k: 10
+  edit_distance:
+    enabled: true
+    weight: 1.0
+    max_distance: 3
+  n_hop:
+    enabled: true
+    weight: 1.0
+    n_hops: 2
+
+sql_generate:
+  pick_examples:
+    input_xlsx: "data/input/queries_examples.xlsx"
+    output_examples: "data/output/sql_generation_examples.csv"
+    top_k: 5
+  SQL_Generate_With_Decomposation_By_CoT:
+    temperature: 1 
+    sql_csv_path: "data/output/sql_generation_with_decomposition_by_cot.csv"
